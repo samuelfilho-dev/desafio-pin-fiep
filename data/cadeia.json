@@ -1,0 +1,402 @@
+[
+ {
+  "origemSetorId": "S01",
+  "destinoSetorId": "S03",
+  "intensidade": 0.82
+ },
+ {
+  "origemSetorId": "S01",
+  "destinoSetorId": "S04",
+  "intensidade": 0.07
+ },
+ {
+  "origemSetorId": "S01",
+  "destinoSetorId": "S13",
+  "intensidade": 0.38
+ },
+ {
+  "origemSetorId": "S01",
+  "destinoSetorId": "S14",
+  "intensidade": 0.39
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S07",
+  "intensidade": 0.34
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S08",
+  "intensidade": 0.34
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S13",
+  "intensidade": 0.87
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S14",
+  "intensidade": 0.6
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S15",
+  "intensidade": 0.87
+ },
+ {
+  "origemSetorId": "S02",
+  "destinoSetorId": "S20",
+  "intensidade": 0.88
+ },
+ {
+  "origemSetorId": "S03",
+  "destinoSetorId": "S04",
+  "intensidade": 0.09
+ },
+ {
+  "origemSetorId": "S03",
+  "destinoSetorId": "S07",
+  "intensidade": 0.62
+ },
+ {
+  "origemSetorId": "S03",
+  "destinoSetorId": "S09",
+  "intensidade": 0.32
+ },
+ {
+  "origemSetorId": "S03",
+  "destinoSetorId": "S19",
+  "intensidade": 0.36
+ },
+ {
+  "origemSetorId": "S04",
+  "destinoSetorId": "S06",
+  "intensidade": 0.1
+ },
+ {
+  "origemSetorId": "S04",
+  "destinoSetorId": "S20",
+  "intensidade": 0.85
+ },
+ {
+  "origemSetorId": "S04",
+  "destinoSetorId": "S21",
+  "intensidade": 0.37
+ },
+ {
+  "origemSetorId": "S04",
+  "destinoSetorId": "S24",
+  "intensidade": 0.2
+ },
+ {
+  "origemSetorId": "S05",
+  "destinoSetorId": "S09",
+  "intensidade": 0.49
+ },
+ {
+  "origemSetorId": "S05",
+  "destinoSetorId": "S10",
+  "intensidade": 0.82
+ },
+ {
+  "origemSetorId": "S05",
+  "destinoSetorId": "S18",
+  "intensidade": 0.55
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S07",
+  "intensidade": 0.34
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S09",
+  "intensidade": 0.31
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S10",
+  "intensidade": 0.13
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S12",
+  "intensidade": 0.62
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S18",
+  "intensidade": 0.69
+ },
+ {
+  "origemSetorId": "S06",
+  "destinoSetorId": "S22",
+  "intensidade": 0.29
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S03",
+  "intensidade": 0.18
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S08",
+  "intensidade": 0.88
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S09",
+  "intensidade": 0.71
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S11",
+  "intensidade": 0.47
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S21",
+  "intensidade": 0.56
+ },
+ {
+  "origemSetorId": "S07",
+  "destinoSetorId": "S24",
+  "intensidade": 0.15
+ },
+ {
+  "origemSetorId": "S08",
+  "destinoSetorId": "S03",
+  "intensidade": 0.62
+ },
+ {
+  "origemSetorId": "S08",
+  "destinoSetorId": "S10",
+  "intensidade": 0.17
+ },
+ {
+  "origemSetorId": "S09",
+  "destinoSetorId": "S10",
+  "intensidade": 0.64
+ },
+ {
+  "origemSetorId": "S09",
+  "destinoSetorId": "S20",
+  "intensidade": 0.67
+ },
+ {
+  "origemSetorId": "S09",
+  "destinoSetorId": "S23",
+  "intensidade": 0.78
+ },
+ {
+  "origemSetorId": "S10",
+  "destinoSetorId": "S23",
+  "intensidade": 0.17
+ },
+ {
+  "origemSetorId": "S11",
+  "destinoSetorId": "S10",
+  "intensidade": 0.85
+ },
+ {
+  "origemSetorId": "S11",
+  "destinoSetorId": "S12",
+  "intensidade": 0.53
+ },
+ {
+  "origemSetorId": "S11",
+  "destinoSetorId": "S15",
+  "intensidade": 0.45
+ },
+ {
+  "origemSetorId": "S12",
+  "destinoSetorId": "S04",
+  "intensidade": 0.91
+ },
+ {
+  "origemSetorId": "S12",
+  "destinoSetorId": "S06",
+  "intensidade": 0.87
+ },
+ {
+  "origemSetorId": "S12",
+  "destinoSetorId": "S10",
+  "intensidade": 0.9
+ },
+ {
+  "origemSetorId": "S12",
+  "destinoSetorId": "S25",
+  "intensidade": 0.93
+ },
+ {
+  "origemSetorId": "S13",
+  "destinoSetorId": "S23",
+  "intensidade": 0.57
+ },
+ {
+  "origemSetorId": "S14",
+  "destinoSetorId": "S02",
+  "intensidade": 0.81
+ },
+ {
+  "origemSetorId": "S14",
+  "destinoSetorId": "S04",
+  "intensidade": 0.5
+ },
+ {
+  "origemSetorId": "S14",
+  "destinoSetorId": "S12",
+  "intensidade": 0.65
+ },
+ {
+  "origemSetorId": "S14",
+  "destinoSetorId": "S15",
+  "intensidade": 0.72
+ },
+ {
+  "origemSetorId": "S14",
+  "destinoSetorId": "S23",
+  "intensidade": 0.67
+ },
+ {
+  "origemSetorId": "S15",
+  "destinoSetorId": "S11",
+  "intensidade": 0.82
+ },
+ {
+  "origemSetorId": "S15",
+  "destinoSetorId": "S13",
+  "intensidade": 0.6
+ },
+ {
+  "origemSetorId": "S15",
+  "destinoSetorId": "S16",
+  "intensidade": 0.64
+ },
+ {
+  "origemSetorId": "S16",
+  "destinoSetorId": "S03",
+  "intensidade": 0.58
+ },
+ {
+  "origemSetorId": "S16",
+  "destinoSetorId": "S07",
+  "intensidade": 0.36
+ },
+ {
+  "origemSetorId": "S16",
+  "destinoSetorId": "S10",
+  "intensidade": 0.78
+ },
+ {
+  "origemSetorId": "S16",
+  "destinoSetorId": "S25",
+  "intensidade": 0.53
+ },
+ {
+  "origemSetorId": "S17",
+  "destinoSetorId": "S07",
+  "intensidade": 0.36
+ },
+ {
+  "origemSetorId": "S17",
+  "destinoSetorId": "S25",
+  "intensidade": 0.16
+ },
+ {
+  "origemSetorId": "S18",
+  "destinoSetorId": "S07",
+  "intensidade": 0.18
+ },
+ {
+  "origemSetorId": "S18",
+  "destinoSetorId": "S09",
+  "intensidade": 0.81
+ },
+ {
+  "origemSetorId": "S18",
+  "destinoSetorId": "S13",
+  "intensidade": 0.6
+ },
+ {
+  "origemSetorId": "S18",
+  "destinoSetorId": "S14",
+  "intensidade": 0.13
+ },
+ {
+  "origemSetorId": "S18",
+  "destinoSetorId": "S19",
+  "intensidade": 0.92
+ },
+ {
+  "origemSetorId": "S19",
+  "destinoSetorId": "S04",
+  "intensidade": 0.51
+ },
+ {
+  "origemSetorId": "S19",
+  "destinoSetorId": "S17",
+  "intensidade": 0.35
+ },
+ {
+  "origemSetorId": "S19",
+  "destinoSetorId": "S23",
+  "intensidade": 0.51
+ },
+ {
+  "origemSetorId": "S20",
+  "destinoSetorId": "S07",
+  "intensidade": 0.5
+ },
+ {
+  "origemSetorId": "S20",
+  "destinoSetorId": "S16",
+  "intensidade": 0.13
+ },
+ {
+  "origemSetorId": "S20",
+  "destinoSetorId": "S17",
+  "intensidade": 0.67
+ },
+ {
+  "origemSetorId": "S20",
+  "destinoSetorId": "S23",
+  "intensidade": 0.16
+ },
+ {
+  "origemSetorId": "S21",
+  "destinoSetorId": "S14",
+  "intensidade": 0.39
+ },
+ {
+  "origemSetorId": "S21",
+  "destinoSetorId": "S25",
+  "intensidade": 0.56
+ },
+ {
+  "origemSetorId": "S22",
+  "destinoSetorId": "S19",
+  "intensidade": 0.21
+ },
+ {
+  "origemSetorId": "S22",
+  "destinoSetorId": "S23",
+  "intensidade": 0.69
+ },
+ {
+  "origemSetorId": "S23",
+  "destinoSetorId": "S25",
+  "intensidade": 0.21
+ },
+ {
+  "origemSetorId": "S24",
+  "destinoSetorId": "S22",
+  "intensidade": 0.55
+ },
+ {
+  "origemSetorId": "S24",
+  "destinoSetorId": "S25",
+  "intensidade": 0.2
+ }
+]

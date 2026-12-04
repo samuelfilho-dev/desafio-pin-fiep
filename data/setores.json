@@ -1,0 +1,127 @@
+[
+ {
+  "id": "S01",
+  "nome": "Extração mineral",
+  "grupo": "Base"
+ },
+ {
+  "id": "S02",
+  "nome": "Agropecuária",
+  "grupo": "Base"
+ },
+ {
+  "id": "S03",
+  "nome": "Siderurgia",
+  "grupo": "Base"
+ },
+ {
+  "id": "S04",
+  "nome": "Química básica",
+  "grupo": "Base"
+ },
+ {
+  "id": "S05",
+  "nome": "Papel e celulose",
+  "grupo": "Base"
+ },
+ {
+  "id": "S06",
+  "nome": "Plásticos e borrachas",
+  "grupo": "Transformação"
+ },
+ {
+  "id": "S07",
+  "nome": "Componentes metálicos",
+  "grupo": "Metalmecânico"
+ },
+ {
+  "id": "S08",
+  "nome": "Máquinas e equipamentos",
+  "grupo": "Metalmecânico"
+ },
+ {
+  "id": "S09",
+  "nome": "Autopeças",
+  "grupo": "Metalmecânico"
+ },
+ {
+  "id": "S10",
+  "nome": "Veículos automotores",
+  "grupo": "Metalmecânico"
+ },
+ {
+  "id": "S11",
+  "nome": "Material elétrico",
+  "grupo": "Eletroeletrônico"
+ },
+ {
+  "id": "S12",
+  "nome": "Eletrônicos",
+  "grupo": "Eletroeletrônico"
+ },
+ {
+  "id": "S13",
+  "nome": "Alimentos processados",
+  "grupo": "Agroindústria"
+ },
+ {
+  "id": "S14",
+  "nome": "Bebidas",
+  "grupo": "Agroindústria"
+ },
+ {
+  "id": "S15",
+  "nome": "Têxtil",
+  "grupo": "Moda"
+ },
+ {
+  "id": "S16",
+  "nome": "Vestuário",
+  "grupo": "Moda"
+ },
+ {
+  "id": "S17",
+  "nome": "Madeira e móveis",
+  "grupo": "Transformação"
+ },
+ {
+  "id": "S18",
+  "nome": "Embalagens",
+  "grupo": "Transformação"
+ },
+ {
+  "id": "S19",
+  "nome": "Construção civil",
+  "grupo": "Infraestrutura"
+ },
+ {
+  "id": "S20",
+  "nome": "Fármacos",
+  "grupo": "Saúde"
+ },
+ {
+  "id": "S21",
+  "nome": "Cosméticos",
+  "grupo": "Saúde"
+ },
+ {
+  "id": "S22",
+  "nome": "Logística",
+  "grupo": "Serviços"
+ },
+ {
+  "id": "S23",
+  "nome": "Comércio atacadista",
+  "grupo": "Serviços"
+ },
+ {
+  "id": "S24",
+  "nome": "Software e TI",
+  "grupo": "Serviços"
+ },
+ {
+  "id": "S25",
+  "nome": "Varejo",
+  "grupo": "Serviços"
+ }
+]
