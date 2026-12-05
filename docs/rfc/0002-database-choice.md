@@ -43,11 +43,26 @@ O PostgreSQL não tem equivalente a esses requisitos de licença, memória ou ar
 | **SQL Server 2019 ou 2022** | Aderente a ambientes corporativos baseados em Microsoft; `MERGE` e plano de execução gráfico | Exige `ACCEPT_EULA`, senha forte e pelo menos 2 GB de RAM; suporte só em x86-64, o que complica máquinas com chip ARM (por exemplo, Apple Silicon); driver `mssql` com mais configuração; `MERGE` tem histórico de armadilhas de concorrência, e uma carga idempotente mais simples é possível com outros recursos |
 | **SQLite ou DuckDB** | Zero configuração | Não atendem ao case, que exige PostgreSQL ou SQL Server |
  
-## Trade-offs (Melhorar)
+## Trade-offs
  
-- **Alinhamento com o ambiente do Sistema Fiep.** Não sabemos qual banco a plataforma real usa. O case oferece os dois, e a escolha aqui é tratada como técnica. Se a equipe usa SQL Server, as consultas deste projeto são portáveis com ajustes pequenos: `FILTER (WHERE ...)` vira `SUM(CASE WHEN ... END)`, `LIMIT` vira `TOP` ou `OFFSET/FETCH`, e `ON CONFLICT` vira `MERGE` ou `IF NOT EXISTS`.
-- **Imagem fixada por versão major.** Usar `postgres:17` (e não `latest`) evita que a avaliação rode em uma versão diferente da testada. O custo é não receber correções automáticas de nova major, o que não importa para um case.
-- **Dados do contêiner.** O volume nomeado mantém os dados entre execuções do Compose. O comando de carga é idempotente (RFC 0004), então recriar o volume ou rodar a carga de novo dá o mesmo resultado.
+Cada item abaixo diz o que se ganha, o que se paga e como o custo é contido.
+ 
+| Decisão | Ganho | Custo | Mitigação |
+|---|---|---|---|
+| **PostgreSQL em vez de SQL Server** | Ambiente de avaliação simples: sem aceite de licença, sem requisito de 2 GB de RAM, sem restrição de arquitetura de CPU (ver a seção Evidências) | O banco pode não ser o que o Sistema Fiep usa na plataforma real, e quem avalia pode ter mais familiaridade com SQL Server | O SQL fica isolado em `repositories`, `db/migrations` e `scripts/seed.ts` (RFC 0001). Service, rotas e telas não dependem do banco, então uma migração para SQL Server fica restrita a essas três áreas |
+| **Uso de recursos específicos do PostgreSQL** (`FILTER`, `ON CONFLICT`, `make_date`, conversão com `::`) | Consultas mais curtas e legíveis; uma varredura calcula período atual e anterior (RFC 0006) | Acoplamento moderado ao PostgreSQL | Esses recursos só aparecem nas áreas isoladas acima. Equivalências: `FILTER (WHERE ...)` vira `SUM(CASE WHEN ... END)`; `LIMIT` vira `TOP` ou `OFFSET/FETCH`; `make_date` vira `DATEFROMPARTS`; `::float8` vira `CAST`; `ON CONFLICT` vira `MERGE` ou `IF NOT EXISTS` |
+| **SQL puro com `pg`, sem ORM** (RFC 0001) | Agregações explícitas, parâmetros vinculados visíveis e `EXPLAIN ANALYZE` direto | Sem checagem de tipos das colunas pelo compilador; troca de banco exige reescrever as consultas, não apenas trocar o dialeto | Tipos explícitos no retorno de cada função do repository e testes contra PostgreSQL real (RFC 0009) |
+| **Imagem fixada em `postgres:17`** | A avaliação roda na mesma major em que foi testada, e 17 atende ao mínimo de 15 do case | A tag da major é mutável: duas máquinas podem receber versões menores diferentes (17.x) | Aceitável para um case. Se a reprodutibilidade exata importar, fixar a versão menor ou o digest da imagem |
+| **Docker Compose obrigatório** | Ambiente igual para todos, exigido pelo case (2.1.2.e) | Quem não tem Docker não consegue subir o banco | O README documenta o uso de um PostgreSQL 15 ou superior já instalado, bastando ajustar `DATABASE_URL` e rodar migrations e carga. Os testes de banco exigem um banco `_test` à parte (RFC 0009) |
+| **Volume nomeado no `db`** | Os dados sobrevivem a reinícios do Compose | Estado persistente pode ficar defasado em relação às migrations | A carga é idempotente (RFC 0004). Para recomeçar do zero: `docker compose down -v`, depois migrations e carga |
+| **`tmpfs` no `db-test`** | Testes rápidos, banco realmente descartável | Os dados somem ao parar o contêiner, o que é o desejado, mas exige reaplicar as migrations a cada subida | O `tests/setup.ts` aplica as migrations no início da suíte |
+| **Credenciais de desenvolvimento no `.env.example`** | Subida sem configuração manual | Senha fraca e conhecida | Aceitável só para uso local. A porta é publicada apenas em `127.0.0.1`, e o README avisa que essas credenciais não servem fora do ambiente de avaliação |
+ 
+Pontos adicionais a registrar:
+ 
+- **Desempenho não foi critério.** Com cerca de 34 mil linhas, os dois bancos respondem em tempo imperceptível. Escolher PostgreSQL não é uma afirmação de que ele seja mais rápido, e este RFC não traz medição que sustente isso.
+- **Portabilidade tem limite.** A lista de equivalências acima cobre as consultas previstas. Se a implementação usar recursos adicionais do PostgreSQL, a lista deve ser atualizada neste RFC.
+- **Custo de manter dois serviços (`db` e `db-test`).** Uso extra de memória pequeno em troca de isolamento entre desenvolvimento e testes. Se o ambiente de avaliação for restrito, o `db-test` pode ficar de fora do Compose padrão e ser acionado só pelo script de testes.
  
 ## Consequências
  

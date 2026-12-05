@@ -2,6 +2,7 @@
  
 - **Status:** Rascunho
 - **Data:** 03/12/2026
+- **Verificação dos dados:** 05/12/2026
 - **Projeto:** PIN — Plataforma de Inteligência em Negócios (case Bolsista Fullstack, Sistema Fiep)
  
 ## Contexto
@@ -62,7 +63,7 @@ CREATE TABLE supply_chain (
 );
 ```
  
-### Justificativa dos tipos (Verificar)
+### Justificativa dos tipos
  
 - **Valores monetários em `NUMERIC(18,2)`, nunca `FLOAT`.** Somas de valores em ponto flutuante acumulam erro de arredondamento, o que contamina a variação percentual e a participação. `NUMERIC` soma exatamente.
 - **`SMALLINT` para ano e mês**, com `CHECK` no mês. A faixa 1 a 12 é validada no banco, não só na API.
@@ -70,21 +71,21 @@ CREATE TABLE supply_chain (
 - **`flow` com `CHECK`** em vez de tipo `ENUM`: mesmo efeito, e alterar os valores permitidos em uma migration futura é mais simples. Os valores são os mesmos do JSON e do parâmetro da API (`exportacao`, `importacao`, sem acento).
 - **`state` como `CHAR(2)`** (UF). A lista de 27 UFs válidas é validada na API (RFC 0005); não é criada tabela de UFs, porque nenhum requisito pede dados adicionais por UF.
 - **`intensity` como `NUMERIC(4,3)`** com `CHECK` de 0 a 1, conforme a seção 3 do case.
-- **`CHECK (fob_value_usd >= 0)`:** a variação percentual (RFC 0006) assume valores não negativos. A restrição deve ser **confirmada na primeira carga**: se os dados fornecidos tiverem valores negativos, a carga falhará e a decisão precisa ser revista, registrando o motivo aqui.
+- **`CHECK (fob_value_usd >= 0)`:** a variação percentual (RFC 0006) assume valores não negativos. A verificação dos 34.059 registros fornecidos encontrou **zero valores FOB negativos**; a restrição está coerente com os dados atuais. Também foram verificados os pesos em `weight_kg`, sem valores negativos.
  
-### Chaves e a carga idempotente (Verificar)
+### Chaves e a carga idempotente
  
 - `sectors`, `companies` e `supply_chain` têm chave natural e usam `INSERT ... ON CONFLICT` (RFC 0004).
-- `foreign_trade` não tem chave natural declarada pelo enunciado. A chave candidata é `(year, month, cnpj, partner_country, flow)`. **Antes de criar a restrição `UNIQUE`, é preciso verificar nos dados se essa combinação é única.** Se for, a restrição é criada e a carga usa `ON CONFLICT DO NOTHING`. Se houver repetições legítimas, a carga troca para "limpar e recarregar em uma única transação". Em ambos os casos, rodar duas vezes não duplica registros. A verificação e o resultado ficam registrados no RFC 0004.
+- `foreign_trade` não tem chave natural declarada pelo enunciado. A chave candidata é `(year, month, cnpj, partner_country, flow)`. Nos dados fornecidos, essa combinação é **única em todas as 34.059 linhas**. Pode receber uma restrição `UNIQUE` em uma migration futura, mas a carga continua usando substituição completa por transação (RFC 0004), para refletir também correções e remoções presentes nos JSONs.
  
-### Colunas denormalizadas em `foreign_trade` (Verficar)
+### Colunas denormalizadas em `foreign_trade`
  
 O arquivo de comércio exterior repete `uf` e `setorId` da empresa "para facilitar a agregação" (seção 3.1). A decisão é **manter `state` e `sector_id` em `foreign_trade`**, pelos motivos:
  
 - permite filtrar e agrupar com índices cobrindo a consulta, sem `JOIN` com `companies` em cada requisição da Visão geral;
 - espelha o formato do dado de origem.
  
-O risco é inconsistência entre `foreign_trade.state` e `companies.state` (idem setor). Mitigação: o `seed.ts` compara os dois valores durante a carga e **aborta com mensagem clara** se houver divergência. Se os dados tiverem divergências intencionais, a decisão será revista: a Visão geral usa os campos de `foreign_trade` (quem opera naquele recorte), e a Cadeia produtiva usa `companies` (cadastro da empresa).
+O risco é inconsistência entre `foreign_trade.state` e `companies.state` (idem setor). Mitigação: o `seed.ts` compara os dois valores durante a carga e aborta com mensagem clara se houver divergência. Nos dados fornecidos, **não há divergência** em nenhuma operação. A decisão mantém os campos denormalizados: a Visão geral usa os campos de `foreign_trade` (quem opera naquele recorte), e a Cadeia produtiva usa `companies` (cadastro da empresa).
  
 ### Índices
  

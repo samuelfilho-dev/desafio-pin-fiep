@@ -2,6 +2,7 @@
  
 - **Status:** Rascunho
 - **Data:** 03/12/2026
+- **Verificação dos dados:** 05/12/2026
 - **Projeto:** PIN — Plataforma de Inteligência em Negócios (case Bolsista Fullstack, Sistema Fiep)
  
 ## Contexto
@@ -64,11 +65,11 @@ Etapas, nesta ordem:
  
 Se qualquer etapa falhar, a transação inteira é revertida (`ROLLBACK`), o script termina com código de saída diferente de zero e o banco permanece como estava.
  
-### Por que `foreign_trade` é substituída e as outras são atualizadas (Verificar)
+### Por que `foreign_trade` é substituída e as outras são atualizadas
  
 - `sectors`, `companies` e `supply_chain` têm **chave natural** (RFC 0003). O upsert é o mecanismo padrão e conhecido de idempotência, e não bloqueia leituras.
-- `foreign_trade` **não tem chave natural declarada**. A combinação `(year, month, cnpj, partner_country, flow)` é candidata, mas **não foi verificada** nos dados no momento deste RFC. A substituição completa em uma transação é correta **tanto se a chave for única quanto se não for**, e nunca duplica. É a escolha que não depende de uma premissa não confirmada.
-- Se a verificação mostrar que a chave candidata é única, uma restrição `UNIQUE` pode ser adicionada em uma nova migration como reforço de integridade. Isso não muda o comportamento da carga. O resultado da verificação deve ser registrado aqui.
+- `foreign_trade` **não tem chave natural declarada**. A combinação `(year, month, cnpj, partner_country, flow)` é candidata. A verificação em 05/12/2026 encontrou **34059 combinações distintas e nenhuma repetição**, então ela poderia sustentar uma restrição `UNIQUE`.
+- A substituição completa em uma transação continua sendo usada. Além de ser idempotente, ela remove registros antigos corrigidos ou excluídos dos JSONs, comportamento que `ON CONFLICT DO NOTHING` não ofereceria. A restrição `UNIQUE` pode ser adicionada em uma migration futura como reforço de integridade.
  
 Isso resolve a bifurcação deixada no RFC 0003: **a carga usa substituição para `foreign_trade`, independentemente da unicidade**.
  
@@ -93,11 +94,11 @@ Cada instrução usa nove parâmetros (um por coluna), independentemente do tama
 - Não cria o banco nem o usuário: isso é papel do Docker Compose (RFC 0002).
 - Não é chamada pela aplicação em tempo de execução. As rotas só leem.
  
-## Alternativas consideradas (Verificar ORM)
+## Alternativas consideradas
  
 | Alternativa | Por que não |
 |---|---|
-| **`ON CONFLICT DO NOTHING` em todas as tabelas** | Depende de uma chave única em `foreign_trade` que ainda não foi verificada. Além disso, `DO NOTHING` deixa dados antigos se o JSON for corrigido, e a carga "passaria" sem refletir o arquivo |
+| **`ON CONFLICT DO NOTHING` em todas as tabelas** | Embora a chave candidata tenha sido confirmada como única nos dados atuais, `DO NOTHING` deixaria dados antigos se o JSON fosse corrigido ou excluído, e a carga não refletiria exatamente o arquivo |
 | **`TRUNCATE` e recarga em todas as tabelas** | Mais simples e correta, mas apaga e recria também as tabelas de dimensão sem necessidade e exige `CASCADE`. O upsert nas três tabelas pequenas é o padrão conhecido de idempotência e pode ser preferido por quem avalia |
 | **`COPY` (por exemplo, `pg-copy-streams`)** | É o método mais rápido de carga em massa, mas acrescenta uma dependência e um fluxo de streaming. Para 34 mil linhas, `unnest` em lotes é rápido o bastante e usa só o driver `pg` |
 | **Ferramenta de migration pronta** (`node-pg-migrate`, Prisma Migrate, Drizzle Kit) | Funcionam, mas acrescentam dependência e convenções próprias. O case aceita script SQL versionado, e o controle com `schema_migrations` e checksum cabe em poucas dezenas de linhas |
@@ -120,7 +121,8 @@ Cada instrução usa nove parâmetros (um por coluna), independentemente do tama
   - rodar a carga **duas vezes** e verificar contagens e somas (`COUNT(*)` e `SUM(fob_value_usd)`) idênticas;
   - carregar os JSONs reais e comparar as contagens com 25, 400, 34.059 e 80;
   - dados com violação de integridade (setor inexistente, CNPJ órfão, `uf` divergente) abortam a carga **sem deixar dados parciais**.
-- **A verificar na implementação:** unicidade da chave candidata de `foreign_trade`, consistência entre `uf`/`setorId` de comércio exterior e empresas, ausência de valores negativos, e a versão mínima do Node.js para `--env-file`. Os resultados devem ser registrados neste RFC.
+- **Verificado nos dados em 05/12/2026:** os quatro JSONs têm 25 setores, 400 empresas, 34.059 operações e 80 relações; a chave candidata de `foreign_trade` é única; não há CNPJ órfão, setor inexistente, divergência de `uf`/`setorId`, valor FOB negativo ou peso negativo.
+- **Ainda depende da implementação:** confirmar a versão mínima efetiva do Node.js para `--env-file` no ambiente escolhido e implementar/documentar os scripts `db:migrate`, `db:seed` e `db:setup`. Até que as migrations e o seed existam no repositório, esta decisão permanece em Rascunho.
 - Este RFC deve ser revisado se o volume crescer em ordem de grandeza (considerar `COPY`) ou se a carga passar a rodar com a aplicação em uso (considerar tabela de apoio).
  
 ## RFCs relacionados

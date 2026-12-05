@@ -40,10 +40,13 @@ Esta pasta reúne as decisões técnicas do projeto em RFCs (*Request for Commen
 
 ## Pendências registradas nos RFCs
 
-Estas premissas dependem dos arquivos JSON fornecidos e devem ser confirmadas na implementação:
+Estas verificações já foram confirmadas nos JSONs fornecidos:
 
 - unicidade da chave candidata `(year, month, cnpj, partner_country, flow)` em `foreign_trade` (RFC 0003 e 0004);
 - consistência entre `uf` e `setorId` de comércio exterior e os de `empresas.json` (RFC 0003 e 0004);
-- ausência de valores FOB negativos (RFC 0003 e 0006);
+- ausência de valores FOB e peso negativos (RFC 0003 e 0006);
+
+Ainda dependem da implementação ou de ambiente:
+
 - versão mínima do Node.js para carregar `.env` com `--env-file` (RFC 0004);
 - casos degenerados do layout `d3-sankey` e contraste das cores dos gráficos (RFC 0007 e 0008).
