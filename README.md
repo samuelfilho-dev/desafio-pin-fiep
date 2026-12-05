@@ -1,4 +1,12 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## Banco de dados
+
+O projeto usa PostgreSQL 17 pelo Docker Compose. Copie `.env.example` para `.env` e inicie os bancos:
+
+```bash
+docker compose up -d --wait
+```
+
+O serviço `db` fica disponível em `127.0.0.1:5432` e mantém os dados em volume. O `db-test`, em `127.0.0.1:5433`, usa armazenamento temporário em memória e é recriado ao reiniciar. As URLs de conexão estão em `DATABASE_URL` e `TEST_DATABASE_URL`.
 
 ## Getting Started
 
