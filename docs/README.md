@@ -10,10 +10,10 @@ Esta pasta reúne as decisões técnicas do projeto em RFCs (*Request for Commen
 | [0002](rfc/0002-database-choice-postgresql.md) | Escolha do banco (PostgreSQL) | Rascunho | PostgreSQL 17 por Docker Compose, em vez de SQL Server; trade-offs de portabilidade |
 | [0003](rfc/0003-data-model-and-indexes.md) | Modelo de dados e índices | Rascunho | Tabelas, tipos, chaves, colunas denormalizadas e índices por filtro |
 | [0004](rfc/0004-idempotent-seed.md) | Carga idempotente | Rascunho | Migrations com checksum, carga em transação única, `unnest` em lotes |
-| [0005](rfc/0005-api-contract.md) | Contrato da API | Rascunho | Contrato do case preservado, lacunas resolvidas, erros 400 e 404, Postman |
+| [0005](rfc/0005-api-contract.md) | Contrato da API | Rascunho | Contrato inteiro em inglês (rotas, parâmetros, chaves JSON, valores e códigos de erro), com dicionário de tradução; lacunas resolvidas; erros 400 e 404; Postman |
 | [0006](rfc/0006-change-and-share-calculation.md) | Cálculo de variação e participação | Rascunho | Cobertura da base, divisão por zero, participação sobre o total de todos os setores |
-| [0007](rfc/0007-overview-charting-library.md) | Biblioteca de gráficos da Visão geral | Rascunho | Recharts via shadcn/ui, com acessibilidade e filtro cruzado por teclado |
-| [0008](rfc/0008-d3-with-react-supply-chain.md) | D3 com React na Cadeia produtiva | Rascunho | O D3 calcula o layout (`d3-sankey`), o React renderiza o SVG |
+| [0007](rfc/0007-overview-charting-library.md) | Biblioteca de gráficos (D3.js em todo o projeto) | Rascunho | D3.js padronizado nas duas telas; primitivas compartilhadas, acessibilidade e filtro cruzado por teclado |
+| [0008](rfc/0008-d3-with-react-supply-chain.md) | D3 com React na Cadeia produtiva | Rascunho | O D3 calcula o layout (`d3-sankey`), o React renderiza o SVG; mesmo padrão e primitivas do RFC 0007 |
 | [0009](rfc/0009-testing-strategy.md) | Estratégia de testes | Rascunho | Vitest, banco PostgreSQL descartável, afirmações sobre os agregados |
 
 ## Como ler
@@ -21,7 +21,8 @@ Esta pasta reúne as decisões técnicas do projeto em RFCs (*Request for Commen
 - **Para entender o desenho geral:** 0001, depois 0003 e 0005.
 - **Para as regras de cálculo da Visão geral:** 0006 e 0003.
 - **Para a apresentação ao vivo:** 0001 (onde mexer em cada tipo de mudança), 0003 (índices) e 0006 (regras).
-- **Para a justificativa exigida no README do case:** 0002 (banco), 0005 (contrato), 0007 (biblioteca da Visão geral) e 0008 (D3 com React).
+- **Para a justificativa exigida no README do case:** 0002 (banco), 0005 (contrato), 0007 (biblioteca de gráficos) e 0008 (D3 com React).
+- **Para tudo sobre gráficos:** 0007 (primitivas compartilhadas, Visão geral) e 0008 (Cadeia produtiva) formam um conjunto e devem ser lidos juntos.
 
 ## Como escrever um novo RFC
 
