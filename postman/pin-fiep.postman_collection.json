@@ -1,0 +1,245 @@
+{
+  "info": {
+    "name": "PIN API",
+    "description": "Smoke tests for the HTTP contract in RFC 0005.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Overview",
+      "item": [
+        {
+          "name": "Success - full overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview?flow=export&startYear=2024&endYear=2025"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('response contract', () => {",
+                  "  pm.expect(body.kpis).to.have.all.keys('totalValueUsd', 'previousPeriodChangePct', 'companyCount');",
+                  "  pm.expect(body.monthlySeries).to.be.an('array').with.length(24);",
+                  "  pm.expect(body.topSectors).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Success - state and cross-filter",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview?flow=export&startYear=2024&endYear=2025&state=pr&sectorId=S07"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().monthlySeries).to.have.length(24);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - invalid flow",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview?flow=invalid&startYear=2024&endYear=2025"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.code).to.eql('INVALID_PARAMETER');",
+                  "pm.expect(body.details).to.be.an('array').that.is.not.empty;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - end year before start year",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview?flow=export&startYear=2025&endYear=2024"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - invalid state",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview?flow=export&startYear=2024&endYear=2025&state=XX"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - missing required parameters",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/overview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Supply chain",
+      "item": [
+        {
+          "name": "Success - formatted CNPJ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/supply-chain?cnpj=99.000.010%2F0001-95"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.company.cnpj).to.eql('99.000.010/0001-95');",
+                  "pm.expect(body.nodes).to.be.an('array');",
+                  "pm.expect(body.edges).to.be.an('array');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - malformed CNPJ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/supply-chain?cnpj=123"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - unsupported levels",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/supply-chain?cnpj=99000010000195&levels=2"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error - company not found",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/supply-chain?cnpj=99999999999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.expect(pm.response.json().code).to.eql('COMPANY_NOT_FOUND');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "item": [
+        {
+          "name": "Success - all companies",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/companies"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const companies = pm.response.json();",
+                  "pm.expect(companies).to.be.an('array').with.length(400);",
+                  "pm.expect(companies[0]).to.have.all.keys('cnpj', 'legalName', 'state', 'sectorId');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

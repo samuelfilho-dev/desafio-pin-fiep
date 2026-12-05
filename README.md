@@ -8,37 +8,30 @@ docker compose up -d --wait
 
 O serviço `db` fica disponível em `127.0.0.1:5432` e mantém os dados em volume. O `db-test`, em `127.0.0.1:5433`, usa armazenamento temporário em memória e é recriado ao reiniciar. As URLs de conexão estão em `DATABASE_URL` e `TEST_DATABASE_URL`.
 
-## Getting Started
+Depois de iniciar o banco, aplique as migrations e carregue os dados com `npm run db:setup`; em seguida, inicie o Next.js com `npm run dev`.
 
-First, run the development server:
+## API
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+O contrato HTTP segue o [RFC 0005](docs/rfc/0005-api-contract.md). Todos os endpoints são `GET`, retornam JSON e usam parâmetros e chaves em inglês.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Endpoint | Uso |
+|---|---|
+| `/api/overview?flow=export&startYear=2024&endYear=2025` | KPIs, série mensal e top 10 de setores. `flow`, `startYear` e `endYear` são obrigatórios; `state` e `sectorId` são opcionais. |
+| `/api/supply-chain?cnpj=99000010000195` | Cadeia de uma empresa. `cnpj` é obrigatório; `levels` aceita apenas `1` enquanto o nível 2 não estiver implementado. |
+| `/api/companies` | Lista todas as empresas, inclusive as sem operações de comércio exterior. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Parâmetros inválidos retornam HTTP 400, empresa inexistente retorna 404 e falhas inesperadas retornam 500 sem expor detalhes internos. Os corpos de erro seguem `{ "code", "message", "details" }`; mensagens são em português.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+O contrato do case foi traduzido de forma consistente: `/api/visao-geral` → `/api/overview`, `/api/cadeia` → `/api/supply-chain`; `fluxo` → `flow`, `anoInicio` → `startYear`, `anoFim` → `endYear`, `uf` → `state`, `setorId` → `sectorId` e `niveis` → `levels`. Os valores `exportacao`/`importacao` viraram `export`/`import`; as chaves de resposta também usam inglês. A estrutura e a semântica do contrato foram mantidas. Consulte o RFC 0005 para o dicionário completo e as regras de agregação.
 
-## Learn More
+### Coleção Postman
 
-To learn more about Next.js, take a look at the following resources:
+Importe `postman/pin-fiep.postman_collection.json` e `postman/pin-fiep.postman_environment.json` no Postman. Selecione o ambiente **PIN - Local** e ajuste `baseUrl` para o servidor desejado. A coleção inclui exemplos de sucesso e erro para os endpoints.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Visualizações
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+As telas Visão geral e Cadeia produtiva usam D3.js. Na cadeia, o `d3-sankey` calcula a geometria das relações e o React renderiza o SVG e controla foco, seleção e painel de detalhes; o D3 não manipula o DOM. A largura das ligações representa a intensidade da relação, não volume de comércio. Consulte os [RFCs 0007](docs/rfc/0007-overview-charting-library.md) e [0008](docs/rfc/0008-d3-with-react-supply-chain.md) para os detalhes e trade-offs.
 
-## Deploy on Vercel
+## Documentação técnica
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+As decisões de arquitetura, banco, contrato HTTP e regras de cálculo estão registradas em [docs/README.md](docs/README.md) e nos RFCs listados ali.
