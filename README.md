@@ -24,6 +24,19 @@ Parâmetros inválidos retornam HTTP 400, empresa inexistente retorna 404 e falh
 
 O contrato do case foi traduzido de forma consistente: `/api/visao-geral` → `/api/overview`, `/api/cadeia` → `/api/supply-chain`; `fluxo` → `flow`, `anoInicio` → `startYear`, `anoFim` → `endYear`, `uf` → `state`, `setorId` → `sectorId` e `niveis` → `levels`. Os valores `exportacao`/`importacao` viraram `export`/`import`; as chaves de resposta também usam inglês. A estrutura e a semântica do contrato foram mantidas. Consulte o RFC 0005 para o dicionário completo e as regras de agregação.
 
+### Testes
+
+Pré-requisitos: Node.js 20.6+ e Docker Compose. Inicie o banco descartável e configure `TEST_DATABASE_URL` no `.env`:
+
+```bash
+npm run db:test:up
+npm run test:unit
+npm run test:db
+npm test
+```
+
+Os testes de `repository` usam PostgreSQL real no serviço `db-test`; `setup.ts` rejeita URLs que não apontem para um banco cujo nome termina em `_test` ou que sejam iguais a `DATABASE_URL`. Os testes de service e rotas não exigem banco.
+
 ### Coleção Postman
 
 Importe `postman/pin-fiep.postman_collection.json` e `postman/pin-fiep.postman_environment.json` no Postman. Selecione o ambiente **PIN - Local** e ajuste `baseUrl` para o servidor desejado. A coleção inclui exemplos de sucesso e erro para os endpoints.

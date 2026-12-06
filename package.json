@@ -7,6 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:unit": "vitest run --exclude tests/*.repository.test.ts --exclude tests/seed.test.ts",
+    "test:db": "vitest run tests/overview.repository.test.ts tests/supply-chain.repository.test.ts tests/seed.test.ts",
+    "db:test:up": "docker compose up -d --wait db-test",
     "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
     "db:setup": "npm run db:migrate && npm run db:seed"
@@ -42,6 +46,7 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

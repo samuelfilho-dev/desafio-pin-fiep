@@ -12,9 +12,9 @@ interface SectorPanelProps {
 }
 
 const levelLabel = {
-  "-1": "Montante (fornecedor)",
+  "-1": "Montante",
   "0": "Setor da empresa",
-  "1": "Jusante (comprador)",
+  "1": "Jusante",
 } as const;
 
 export function SectorPanel({ node, intensity, onClose }: SectorPanelProps) {

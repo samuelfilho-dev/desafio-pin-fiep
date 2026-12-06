@@ -142,16 +142,15 @@ export function SupplyChainGraph({
               aria-labelledby={`${id}-graph-title`}
               aria-describedby={`${id}-graph-description`}
             >
-              <title id={`${id}-graph-title`}>Diagrama Sankey da cadeia produtiva</title>
               <desc id={`${id}-graph-description`}>{description} Selecione um setor para ver detalhes.</desc>
               <text x="205" y="34" textAnchor="middle" fill="#334155" fontSize="12" fontWeight="700">
-                FORNECEDORES (MONTANTE)
+                FORNECEDORES
               </text>
               <text x={graphWidth / 2} y="34" textAnchor="middle" fill="#334155" fontSize="12" fontWeight="700">
                 SETOR DA EMPRESA
               </text>
               <text x={graphWidth - 205} y="34" textAnchor="middle" fill="#334155" fontSize="12" fontWeight="700">
-                COMPRADORES (JUSANTE)
+                COMPRADORES
               </text>
 
               {layout ? (
@@ -244,7 +243,7 @@ export function SupplyChainGraph({
                               {node.name}
                             </text>
                             <text x={rectX - 12} y={rectY + rectHeight / 2 + 13} textAnchor="end" fill="#64748b" fontSize="10">
-                              fornece · {node.companyCount} empresas
+                              {node.companyCount} empresas
                             </text>
                           </>
                         ) : node.level === 1 ? (
@@ -253,7 +252,7 @@ export function SupplyChainGraph({
                               {node.name}
                             </text>
                             <text x={rectX + rectWidth + 12} y={rectY + rectHeight / 2 + 13} fill="#64748b" fontSize="10">
-                              compra · {node.companyCount} empresas
+                              {node.companyCount} empresas
                             </text>
                           </>
                         ) : (
