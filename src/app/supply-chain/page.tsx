@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Network } from "lucide-react";
+import { Network } from "lucide-react";
 import { useState } from "react";
 import { useCallback } from "react";
 import { CompanySelect } from "@/components/supply-chain/CompanySelect";
@@ -38,29 +38,40 @@ export default function SupplyChainPage() {
   const closePanel = useCallback(() => setSelectedNodeId(null), []);
 
   return (
-    <div className="min-h-screen bg-[#f7f9f8] text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <div className="grid size-9 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">PIN</div>
-            <div>
-              <p className="text-sm font-bold leading-tight">Plataforma de Inteligência</p>
-              <p className="text-xs text-muted-foreground">Sistema Fiep</p>
-            </div>
-          </div>
-          <Link href="/overview" className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-            <ArrowLeft className="size-4" />
-            Visão geral
+    <div className="min-h-screen bg-[#f1f5f2] text-foreground">
+      <header className="border-b border-[#31554b] bg-[#173d34] text-white">
+        <div className="mx-auto flex min-h-20 max-w-[1360px] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-8">
+          <Link href="/overview" className="flex min-h-11 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            <span className="grid size-10 place-items-center rounded-md bg-[#d7e9dd] text-sm font-extrabold tracking-tight text-[#173d34]">PIN</span>
+            <span>
+              <span className="block text-sm font-semibold leading-tight">Plataforma de Inteligência</span>
+              <span className="mt-1 block text-xs text-[#c2d5cb]">Sistema Fiep</span>
+            </span>
           </Link>
+          <nav aria-label="Navegação principal" className="flex items-center gap-1">
+            <Link
+              href="/overview"
+              className="flex min-h-11 items-center rounded-md px-4 text-sm font-medium text-[#d3e1da] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Visão geral
+            </Link>
+            <Link
+              href="/supply-chain"
+              aria-current="page"
+              className="flex min-h-11 items-center gap-2 rounded-md border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <Network className="size-4" aria-hidden="true" />
+              Cadeia produtiva
+            </Link>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1280px] px-6 py-8">
+      <main className="mx-auto max-w-[1360px] px-5 py-8 sm:px-8 sm:py-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Análise de conexões</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight">Cadeia produtiva</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Explore os setores fornecedores e compradores de cada empresa.</p>
+            <h1 className="text-3xl font-bold tracking-tight text-[#173d34] sm:text-4xl">Cadeia produtiva</h1>
+            <p className="mt-2 text-sm leading-6 text-[#52655e] sm:text-base">Explore os setores fornecedores e compradores de cada empresa.</p>
           </div>
           <CompanySelect
             companies={companies}
@@ -81,9 +92,9 @@ export default function SupplyChainPage() {
           <EmptyState message="Nenhuma empresa está cadastrada na base." />
         ) : data ? (
           <div className="grid gap-4">
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-5 py-4">
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#d8e2dc] bg-white px-5 py-4">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e7f1e9] text-[#276244]">
                   <Network className="size-5" />
                 </div>
                 <div className="min-w-0">
@@ -93,7 +104,7 @@ export default function SupplyChainPage() {
               </div>
               <p className="text-xs text-muted-foreground">{data.nodes.filter((node) => node.level === -1).length} fornecedores · {data.nodes.filter((node) => node.level === 1).length} compradores</p>
             </section>
-            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+            <section className="rounded-xl border border-[#d8e2dc] bg-white p-4 sm:p-6">
               <SupplyChainGraph
                 data={data}
                 selectedNodeId={selectedNodeId}

@@ -71,7 +71,7 @@ export function MonthlyChart({
           tableCaption="Valores mensais em dólares FOB"
           headers={["Mês", "Valor USD"]}
           rows={data.map((item) => [formatMonth(item.period, false), formatUsd(item.valueUsd)])}
-          csvName="evolucao-mensal.csv"
+          csvName={`evolucao_mensal_${Date.now()}.csv`}
         >
           <div className="relative">
             {active && (

@@ -14,7 +14,7 @@ export function Kpis({ kpis }: { kpis: OverviewResponse["kpis"] }) {
       : `${change >= 0 ? "+" : ""}${formatPercent(change)}`;
 
   return (
-    <section className="grid gap-4 sm:grid-cols-3" aria-label="Indicadores da visão geral">
+    <section className="grid overflow-hidden rounded-xl border border-[#d8e2dc] bg-white sm:grid-cols-3 sm:divide-x sm:divide-[#e5ebe7]" aria-label="Indicadores da visão geral">
       <KpiCard label="Valor total" value={formatUsd(kpis.totalValueUsd, true)} detail="US$ FOB no período" icon={DollarSign} tone="green" />
       <KpiCard label="Variação no período" value={changeValue} detail={change === null ? "Período anterior fora da cobertura ou sem valor" : "Em relação ao período anterior"} icon={TrendIcon} tone={change !== null && change < 0 ? "amber" : "blue"} />
       <KpiCard label="Empresas" value={kpis.companyCount.toLocaleString("pt-BR")} detail="Com operação no período" icon={Building2} tone="amber" />

@@ -18,7 +18,7 @@ export function TopSectorsChart({
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const height = 330;
-  const margin = { top: 8, right: 74, bottom: 8, left: 150 };
+  const margin = { top: 12, right: 74, bottom: 42, left: 150 };
   const innerWidth = Math.max(1, width - margin.left - margin.right);
   const y = scaleBand<string>()
     .domain(sectors.map((sector) => sector.sectorId))
@@ -40,10 +40,10 @@ export function TopSectorsChart({
         <ChartFigure
           title="Top 10 setores"
           description="Clique em uma barra para filtrar a série mensal pelo setor."
-          tableCaption="Ranking dos setores por valor exportado"
+          tableCaption="Setores por valor no período"
           headers={["Setor", "Valor USD", "Participação"]}
           rows={sectors.map((sector) => [sector.name, formatUsd(sector.valueUsd), formatPercent(sector.sharePct)])}
-          csvName="top-10-setores.csv"
+          csvName={`top_setores_${Date.now()}.csv`}
         >
           <svg width={width} height={height} role="img" aria-label="Ranking dos dez setores com maior valor">
             <g transform={`translate(${margin.left},${margin.top})`}>
@@ -60,7 +60,7 @@ export function TopSectorsChart({
                     aria-label={`${sector.name}, ${formatUsd(sector.valueUsd)}, ${formatPercent(sector.sharePct)} do total. ${active ? "Remover filtro" : "Filtrar série mensal por este setor"}`}
                     onClick={() => onToggleSector(sector.sectorId)}
                     onKeyDown={(event) => handleKey(event, sector.sectorId)}
-                    className="cursor-pointer outline-none"
+                    className="cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e7058]"
                   >
                     {active && <rect x="-142" y={yPosition - 4} width={innerWidth + 216} height={y.bandwidth() + 8} rx="6" fill="var(--primary)" fillOpacity="0.08" stroke="var(--primary)" strokeWidth="1" />}
                     <text x="-10" y={yPosition + y.bandwidth() / 2 + 4} textAnchor="end" fill="var(--foreground)" fontSize="11">
