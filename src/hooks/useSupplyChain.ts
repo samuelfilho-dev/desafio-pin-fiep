@@ -6,6 +6,12 @@ import type {
   CompanyListItem,
   SupplyChainResponse,
 } from "@/types/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+export const supplyChainKeys = {
+  companies: ["companies"] as const,
+  chain: (cnpj: string) => ["supply-chain", cnpj] as const,
+};
 
 const requestError: ApiError = {
   code: "INTERNAL_ERROR",
@@ -32,88 +38,76 @@ async function readError(response: Response): Promise<ApiError> {
   return requestError;
 }
 
+function isApiError(value: unknown): value is ApiError {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    "message" in value &&
+    typeof value.code === "string" &&
+    typeof value.message === "string"
+  );
+}
+
+function toApiError(cause: unknown): ApiError {
+  return isApiError(cause) ? cause : requestError;
+}
+
+async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(url, { signal, cache: "no-store" });
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    throw requestError;
+  }
+
+  if (!response.ok) throw await readError(response);
+  return (await response.json()) as T;
+}
+
 export function useSupplyChain() {
-  const [companies, setCompanies] = useState<CompanyListItem[]>([]);
-  const [selectedCnpj, setSelectedCnpj] = useState("");
-  const [data, setData] = useState<SupplyChainResponse | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [loadingCompanies, setLoadingCompanies] = useState(true);
-  const [loadingChain, setLoadingChain] = useState(false);
-  const [reloadId, setReloadId] = useState(0);
+  const queryClients = useQueryClient();
+  const [selectedCnpj, setSelectedCnpj] = useState<string | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingCompanies(true);
-    setError(null);
+  const companiesQuery = useQuery({
+    queryKey: supplyChainKeys.companies,
+    queryFn: ({ signal }) =>
+      fetchJson<CompanyListItem[]>("/api/companies", signal),
+  });
 
-    void fetch("/api/companies", { signal: controller.signal, cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw await readError(response);
-        }
-        return (await response.json()) as CompanyListItem[];
-      })
-      .then((items) => {
-        setCompanies(items);
-        setSelectedCnpj((current) => current || items[0]?.cnpj || "");
-      })
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(
-          typeof cause === "object" && cause !== null && "message" in cause
-            ? (cause as ApiError)
-            : requestError,
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingCompanies(false);
-      });
+  const companies = companiesQuery.data ?? [];
+  const activeCnpj =
+    selectedCnpj === null ? companies[0]?.cnpj || "" : selectedCnpj;
 
-    return () => controller.abort();
-  }, [reloadId]);
+  const chainQuery = useQuery({
+    queryKey: supplyChainKeys.chain(activeCnpj),
+    queryFn: ({ signal }) =>
+      fetchJson<SupplyChainResponse>(
+        `/api/supply-chain?${new URLSearchParams({ cnpj: activeCnpj })}`,
+        signal,
+      ),
+    enabled: !!activeCnpj,
+  });
 
-  useEffect(() => {
-    if (!selectedCnpj || loadingCompanies) return;
+  const rawError = companiesQuery.error ?? chainQuery.error;
 
-    const controller = new AbortController();
-    const params = new URLSearchParams({ cnpj: selectedCnpj });
-    setLoadingChain(true);
-    setError(null);
-
-    void fetch(`/api/supply-chain?${params}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok) throw await readError(response);
-        return (await response.json()) as SupplyChainResponse;
-      })
-      .then(setData)
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(
-          typeof cause === "object" && cause !== null && "message" in cause
-            ? (cause as ApiError)
-            : requestError,
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingChain(false);
-      });
-
-    return () => controller.abort();
-  }, [loadingCompanies, reloadId, selectedCnpj]);
-
-  const reload = useCallback(() => setReloadId((current) => current + 1), []);
+  const reload = useCallback(() => {
+    void queryClients.invalidateQueries({ queryKey: ["supply-chain"] });
+    void queryClients.invalidateQueries({
+      queryKey: supplyChainKeys.companies,
+    });
+  }, [queryClients]);
 
   return {
     companies,
-    selectedCnpj,
+    selectedCnpj: activeCnpj,
     setSelectedCnpj,
-    data,
-    error,
-    loadingCompanies,
-    loadingChain,
+    data: chainQuery.data ?? null,
+    error: rawError ? toApiError(rawError) : null,
+    loadingCompanies: companiesQuery.isPending,
+    loadingChain: chainQuery.isFetching,
     reload,
   };
 }
