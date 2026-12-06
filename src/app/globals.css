@@ -46,6 +46,18 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Marca PIN / Fiep */
+  --color-brand: var(--brand);
+  --color-brand-border: var(--brand-border);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-muted: var(--brand-muted);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-nav-link: var(--nav-link);
 }
 
 :root {
@@ -81,6 +93,17 @@
   --sidebar-ring: oklch(0.708 0 0);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+
+  --brand: #173d34;
+  --brand-border: #31554b;
+  --brand-soft: #d7e9dd;
+  --brand-muted: #c2d5cb;
+  --surface: #f1f5f2;
+  --line: #d8e2dc;
+  --line-soft: #e5ebe7;
+  --ink-muted: #62736c;
+  --ink-subtle: #52655e;
+  --nav-link: #d3e1da;
 }
 
 .dark {
