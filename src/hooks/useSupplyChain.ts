@@ -78,7 +78,6 @@ export function useSupplyChain() {
     const controller = new AbortController();
     const params = new URLSearchParams({ cnpj: selectedCnpj });
     setLoadingChain(true);
-    setData(null);
     setError(null);
 
     void fetch(`/api/supply-chain?${params}`, {

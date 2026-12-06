@@ -124,7 +124,7 @@ export function SupplyChainGraph({
           tableCaption="Relações da cadeia produtiva e intensidade"
           headers={["Origem", "Destino", "Intensidade"]}
           rows={tableRows.length > 0 ? tableRows : [[central.name, "Sem relação cadastrada", "—"]]}
-          csvName="cadeia-produtiva.csv"
+          csvName={`cadeia_produtiva_${Date.now()}.csv`}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
             <p>Largura da ligação = intensidade da relação (0 a 1), não volume.</p>

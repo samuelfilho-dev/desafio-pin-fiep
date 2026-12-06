@@ -84,14 +84,23 @@ export default function SupplyChainPage() {
           />
         </div>
 
+        {(loadingCompanies || loadingChain) && data && (
+          <p
+            role="status"
+            className="mb-3 text-right text-xs font-medium text-[#52655e]"
+          >
+            Atualizando a cadeia produtiva…
+          </p>
+        )}
+
         {error ? (
           <ErrorState error={error} onRetry={reload} title="Não foi possível carregar a cadeia produtiva" />
-        ) : loadingCompanies || loadingChain ? (
+        ) : (loadingCompanies || loadingChain) && !data ? (
           <div className="h-[560px] animate-pulse rounded-xl border border-border bg-card" role="status" aria-label="Carregando cadeia produtiva" />
         ) : companies.length === 0 ? (
           <EmptyState message="Nenhuma empresa está cadastrada na base." />
         ) : data ? (
-          <div className="grid gap-4">
+          <div className="grid gap-4" aria-busy={loadingCompanies || loadingChain}>
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#d8e2dc] bg-white px-5 py-4">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e7f1e9] text-[#276244]">

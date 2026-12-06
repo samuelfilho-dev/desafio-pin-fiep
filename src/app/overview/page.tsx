@@ -96,7 +96,16 @@ export default function OverviewPage() {
           <Filters filters={filters} onChange={setFilters} />
         </section>
 
-        {loading ? (
+        {loading && data && (
+          <p
+            role="status"
+            className="mb-3 text-right text-xs font-medium text-[#52655e]"
+          >
+            Atualizando os indicadores…
+          </p>
+        )}
+
+        {loading && !data ? (
           <Loading />
         ) : error ? (
           <ErrorState error={error} onRetry={reload} />

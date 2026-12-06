@@ -3,6 +3,13 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { CompanyListItem } from "@/types/api";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface CompanySelectProps {
   companies: CompanyListItem[];
@@ -29,6 +36,18 @@ export function CompanySelect({
   }, [companies, query]);
   const selectableCompanies =
     filteredCompanies.length > 0 ? filteredCompanies : companies;
+  const selectedCompany = companies.find(
+    (company) => company.cnpj === selectedCnpj,
+  );
+  const companiesForSelect =
+    selectedCompany &&
+    !selectableCompanies.some((company) => company.cnpj === selectedCnpj)
+      ? [selectedCompany, ...selectableCompanies]
+      : selectableCompanies;
+  const companyOptions = companiesForSelect.map((company) => ({
+    value: company.cnpj,
+    label: `${company.legalName} · ${company.state} · ${company.cnpj}`,
+  }));
 
   return (
     <div className="grid w-full max-w-xl gap-2">
@@ -51,25 +70,43 @@ export function CompanySelect({
           Nenhuma empresa corresponde à busca. A lista completa continua disponível.
         </p>
       )}
-      <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-      Selecione uma empresa
-      <span className="relative">
-        <select
-          value={selectedCnpj}
-          onChange={(event) => onChange(event.target.value)}
-          disabled={loading || companies.length === 0}
-          className="h-11 w-full appearance-none rounded-lg border border-border bg-card pl-10 pr-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
-          aria-label="Selecionar empresa para visualizar a cadeia produtiva"
-        >
-          {selectableCompanies.length === 0 && <option value="">Nenhuma empresa disponível</option>}
-          {selectableCompanies.map((company) => (
-            <option key={company.cnpj} value={company.cnpj}>
-              {company.legalName} · {company.state} · {company.cnpj}
-            </option>
-          ))}
-        </select>
-      </span>
-      </label>
+      <div className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+        <label htmlFor="company-select">Selecione uma empresa</label>
+        <span className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Select
+            items={companyOptions}
+            value={selectedCnpj || null}
+            onValueChange={(value) => {
+              if (typeof value === "string") onChange(value);
+            }}
+            disabled={loading || companies.length === 0}
+          >
+            <SelectTrigger
+              id="company-select"
+              className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm text-foreground data-[size=default]:h-11 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
+            >
+              <SelectValue
+                placeholder={
+                  companies.length === 0
+                    ? "Nenhuma empresa disponível"
+                    : "Selecione uma empresa"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent align="start">
+              {companiesForSelect.map((company) => (
+                <SelectItem key={company.cnpj} value={company.cnpj}>
+                  {company.legalName} · {company.state} · {company.cnpj}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </span>
+      </div>
     </div>
   );
 }
