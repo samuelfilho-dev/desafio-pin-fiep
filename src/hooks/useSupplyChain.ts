@@ -19,50 +19,22 @@ const requestError: ApiError = {
   details: [],
 };
 
-async function readError(response: Response): Promise<ApiError> {
-  try {
-    const body: unknown = await response.json();
-    if (
-      typeof body === "object" &&
-      body !== null &&
-      "code" in body &&
-      "message" in body &&
-      typeof body.code === "string" &&
-      typeof body.message === "string"
-    ) {
-      return body as ApiError;
-    }
-  } catch {
-    return requestError;
-  }
-  return requestError;
-}
-
 function isApiError(value: unknown): value is ApiError {
   return (
     typeof value === "object" &&
     value !== null &&
-    "code" in value &&
-    "message" in value &&
-    typeof value.code === "string" &&
-    typeof value.message === "string"
+    typeof (value as ApiError).code === "string" &&
+    typeof (value as ApiError).message === "string"
   );
 }
 
-function toApiError(cause: unknown): ApiError {
-  return isApiError(cause) ? cause : requestError;
+async function readError(response: Response): Promise<ApiError> {
+  const body: unknown = await response.json().catch(() => null);
+  return isApiError(body) ? body : requestError;
 }
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  let response: Response;
-
-  try {
-    response = await fetch(url, { signal, cache: "no-store" });
-  } catch (cause) {
-    if (signal?.aborted) throw cause;
-    throw requestError;
-  }
-
+async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal, cache: "no-store" });
   if (!response.ok) throw await readError(response);
   return (await response.json()) as T;
 }
@@ -105,7 +77,7 @@ export function useSupplyChain() {
     selectedCnpj: activeCnpj,
     setSelectedCnpj,
     data: chainQuery.data ?? null,
-    error: rawError ? toApiError(rawError) : null,
+    error: companiesQuery.error ?? chainQuery.error,
     loadingCompanies: companiesQuery.isPending,
     loadingChain: chainQuery.isFetching,
     reload,
