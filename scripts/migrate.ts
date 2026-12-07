@@ -1,13 +1,3 @@
-/**
- * Aplica as migrations de db/migrations/*.sql (RFC 0004).
- *
- * - Ordem alfabética dos arquivos (001_..., 002_...).
- * - Cada arquivo roda em uma transação e é registrado em schema_migrations.
- * - Arquivos já aplicados são ignorados (idempotente).
- * - Se um arquivo já aplicado tiver o checksum (SHA-256) alterado, o script falha:
- *   para mudar o esquema, crie uma nova migration.
- * - Um advisory lock impede duas execuções simultâneas.
- */
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,10 +9,13 @@ const MIGRATIONS_DIR = path.resolve(
   process.env.MIGRATIONS_DIR ?? "db/migrations",
 );
 
-interface MigrationFile {
+interface MigrationChecksum {
   filename: string;
-  sql: string;
   checksum: string;
+}
+
+interface MigrationFile extends MigrationChecksum {
+  sql: string;
 }
 
 async function readMigrations(): Promise<MigrationFile[]> {
@@ -36,7 +29,7 @@ async function readMigrations(): Promise<MigrationFile[]> {
     );
   }
 
-  const files = names.filter((n) => n.endsWith(".sql")).sort();
+  const files = names.filter((name) => name.endsWith(".sql")).sort();
 
   if (files.length === 0) {
     throw new UserError(`Nenhum arquivo .sql em ${MIGRATIONS_DIR}`);
@@ -51,20 +44,39 @@ async function readMigrations(): Promise<MigrationFile[]> {
   );
 }
 
-async function applyMigration(client: Client, m: MigrationFile): Promise<void> {
+async function applyMigration(
+  client: Client,
+  { filename, sql, checksum }: MigrationFile,
+): Promise<void> {
   try {
     await client.query("BEGIN");
-    await client.query(m.sql);
+    await client.query(sql);
 
     await client.query(
       "INSERT INTO schema_migrations (filename, checksum) VALUES ($1, $2)",
-      [m.filename, m.checksum],
+      [filename, checksum],
     );
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => undefined);
     const reason = err instanceof Error ? err.message : String(err);
-    throw new UserError(`Falha ao aplicar ${m.filename}: ${reason}.`);
+    throw new UserError(`Falha ao aplicar ${filename}: ${reason}.`);
+  }
+}
+
+function verifyChecksums(
+  migrations: MigrationFile[],
+  applied: Map<string, string>,
+): void {
+  for (const { filename, checksum } of migrations) {
+    const previous = applied.get(filename);
+
+    if (previous !== undefined && previous !== checksum) {
+      throw new UserError(
+        `A migração ${filename} foi alterada depois de ser aplicada. ` +
+          "Restaure o arquivo original e crie uma nova migração para suas alterações.",
+      );
+    }
   }
 }
 
@@ -84,31 +96,22 @@ async function main(): Promise<void> {
       )
     `);
 
-    const { rows } = await client.query<{ filename: string; checksum: string }>(
+    const { rows } = await client.query<MigrationChecksum>(
       "SELECT filename, checksum FROM schema_migrations",
     );
-    const applied = new Map(rows.map((r) => [r.filename, r.checksum]));
-
-    // Falha antes de aplicar qualquer coisa se alguma migration já aplicada foi editada.
-    for (const m of migrations) {
-      const previous = applied.get(m.filename);
-      if (previous !== undefined && previous !== m.checksum) {
-        throw new UserError(
-          `A migration ${m.filename} já foi aplicada e o conteúdo mudou (checksum diferente). ` +
-            "Não edite migrations aplicadas: crie uma nova (por exemplo, 003_...sql). " +
-            "Em desenvolvimento, para recomeçar do zero: `docker compose down -v`.",
-        );
-      }
-    }
+    const applied = new Map(
+      rows.map(({ filename, checksum }) => [filename, checksum]),
+    );
+    verifyChecksums(migrations, applied);
 
     let appliedNow = 0;
-    for (const m of migrations) {
-      if (applied.has(m.filename)) {
-        console.log(`[migrate] já aplicada: ${m.filename}`);
+    for (const migration of migrations) {
+      if (applied.has(migration.filename)) {
+        console.log(`[migrate] já aplicada: ${migration.filename}`);
         continue;
       }
-      console.log(`[migrate] aplicando:   ${m.filename}`);
-      await applyMigration(client, m);
+      console.log(`[migrate] aplicando:   ${migration.filename}`);
+      await applyMigration(client, migration);
       appliedNow += 1;
     }
 

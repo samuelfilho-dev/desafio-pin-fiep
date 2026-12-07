@@ -1,17 +1,3 @@
-/**
- * Carga idempotente dos quatro JSONs no PostgreSQL (RFC 0004).
- *
- * Etapas:
- *  1. Lê e valida o formato de cada arquivo (zod) e mapeia os campos para os nomes do banco.
- *  2. Valida a integridade em memória, ANTES de tocar no banco (chaves duplicadas, referências
- *     inexistentes, divergência de UF/setor entre operação e empresa).
- *  3. Grava tudo em UMA transação:
- *       - sectors, companies, supply_chain: upsert pela chave primária + remoção do que saiu do arquivo;
- *       - foreign_trade: substituição completa (TRUNCATE + INSERT em lotes via unnest).
- *  4. Imprime as contagens e avisa se divergirem das do enunciado.
- *
- * Executar duas vezes produz o mesmo estado. Qualquer falha reverte a transação inteira.
- */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Client } from "pg";
@@ -30,14 +16,21 @@ import {
 } from "@/lib/schemas";
 
 const DATA_DIR = path.resolve(process.cwd(), process.env.DATA_DIR ?? "data");
-const BATCH_SIZE = 5_000; // 9 parâmetros por instrução, independentemente do tamanho do lote (unnest)
+const BATCH_SIZE = 5_000;
 const MAX_SAMPLES = 5;
 
-// ---------------------------------------------------------------------------
-// Coletor de problemas: agrupa por categoria e mostra poucos exemplos de cada.
-// ---------------------------------------------------------------------------
+interface Dataset {
+  sectors: Sector[];
+  companies: Company[];
+  trade: Trade[];
+  chain: Chain[];
+}
+
 class Problems {
-  private readonly byCategory = new Map<string, { count: number; samples: string[] }>();
+  private readonly byCategory = new Map<
+    string,
+    { count: number; samples: string[] }
+  >();
 
   add(category: string, message: string): void {
     const entry = this.byCategory.get(category) ?? { count: 0, samples: [] };
@@ -54,163 +47,206 @@ class Problems {
     const lines: string[] = [];
     for (const [category, { count, samples }] of this.byCategory) {
       lines.push(`  - ${category}: ${count} ocorrência(s)`);
-      for (const s of samples) lines.push(`      ${s}`);
-      if (count > samples.length) lines.push(`      ... e mais ${count - samples.length}`);
+      for (const sample of samples) lines.push(`      ${sample}`);
+      if (count > samples.length)
+        lines.push(`      ... e mais ${count - samples.length}`);
     }
     return lines.join("\n");
   }
 }
 
-// ---------------------------------------------------------------------------
-// 1. Leitura e validação de formato
-// ---------------------------------------------------------------------------
 function extractArray(data: unknown, file: string): unknown[] {
   if (Array.isArray(data)) return data;
   if (data !== null && typeof data === "object") {
     const arrays = Object.values(data).filter(Array.isArray);
-    if (arrays.length === 1) return arrays[0] as unknown[];
+    if (arrays.length === 1) return arrays[0];
   }
-  throw new UserError(`${file}: esperado um array de registros na raiz do arquivo.`);
+  throw new UserError(
+    `${file}: esperado um array de registros na raiz do arquivo.`,
+  );
 }
 
-async function readAndValidate<T>(file: string, schema: ZodType<T>, problems: Problems): Promise<T[]> {
+async function readAndValidate<T>(
+  file: string,
+  schema: ZodType<T>,
+  problems: Problems,
+): Promise<T[]> {
   const fullPath = path.join(DATA_DIR, file);
   let raw: string;
   try {
     raw = await readFile(fullPath, "utf8");
   } catch {
-    throw new UserError(`Arquivo não encontrado: ${fullPath}. Coloque os JSONs do case em ./data (ou defina DATA_DIR).`);
+    throw new UserError(
+      `Arquivo não encontrado: ${fullPath}. Coloque os JSONs do case em ./data (ou defina DATA_DIR).`,
+    );
   }
 
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(raw);
   } catch (err) {
-    throw new UserError(`${file}: JSON inválido (${err instanceof Error ? err.message : String(err)}).`);
+    throw new UserError(
+      `${file}: JSON inválido (${err instanceof Error ? err.message : String(err)}).`,
+    );
   }
 
   const records = extractArray(parsed, file);
+
   if (records.length === 0) {
-    throw new UserError(`${file}: arquivo sem registros. A carga não substitui dados por um arquivo vazio.`);
+    throw new UserError(
+      `${file}: arquivo sem registros. A carga não substitui dados por um arquivo vazio.`,
+    );
   }
 
-  const out: T[] = [];
-  records.forEach((record, index) => {
+  const validated: T[] = [];
+  for (const [index, record] of records.entries()) {
     const result = schema.safeParse(record);
     if (result.success) {
-      out.push(result.data);
-      return;
+      validated.push(result.data);
+      continue;
     }
     for (const issue of result.error.issues) {
       const field = issue.path.length > 0 ? `.${issue.path.join(".")}` : "";
-      problems.add(`${file} (formato)`, `registro ${index}${field}: ${issue.message}`);
+      problems.add(
+        `${file} (formato)`,
+        `registro ${index}${field}: ${issue.message}`,
+      );
     }
-  });
-  return out;
+  }
+  return validated;
 }
 
-// ---------------------------------------------------------------------------
-// 2. Integridade em memória
-// ---------------------------------------------------------------------------
-interface Dataset {
-  sectors: Sector[];
-  companies: Company[];
-  trade: Trade[];
-  chain: Chain[];
-}
-
-function checkIntegrity(d: Dataset, problems: Problems): void {
-  // Chaves duplicadas (violariam a PK ou quebrariam o upsert).
-  const seenSectors = new Set<string>();
-  for (const s of d.sectors) {
-    if (seenSectors.has(s.id)) problems.add("setores.json (id duplicado)", s.id);
-    seenSectors.add(s.id);
+function checkIntegrity(
+  { sectors, companies, trade, chain }: Dataset,
+  problems: Problems,
+): void {
+  const sectorIds = new Set<string>();
+  for (const { id } of sectors) {
+    if (sectorIds.has(id)) problems.add("setores.json (id duplicado)", id);
+    sectorIds.add(id);
   }
 
   const companyByCnpj = new Map<string, Company>();
-  for (const c of d.companies) {
-    if (companyByCnpj.has(c.cnpj)) problems.add("empresas.json (CNPJ duplicado)", c.cnpj);
-    companyByCnpj.set(c.cnpj, c);
+  for (const company of companies) {
+    const { cnpj } = company;
+    if (companyByCnpj.has(cnpj))
+      problems.add("empresas.json (CNPJ duplicado)", cnpj);
+    companyByCnpj.set(cnpj, company);
   }
 
   const seenChain = new Set<string>();
-  for (const r of d.chain) {
-    const key = `${r.origin_sector_id}>${r.destination_sector_id}`;
-    if (seenChain.has(key)) problems.add("cadeia.json (relação duplicada)", key);
+  for (const relation of chain) {
+    const key = `${relation.origin_sector_id}>${relation.destination_sector_id}`;
+    if (seenChain.has(key))
+      problems.add("cadeia.json (relação duplicada)", key);
     seenChain.add(key);
   }
 
-  // Referências.
-  for (const c of d.companies) {
-    if (!seenSectors.has(c.sector_id)) {
-      problems.add("empresas.json (setorId inexistente)", `empresa ${c.cnpj} → setor ${c.sector_id}`);
+  for (const { cnpj, sector_id } of companies) {
+    if (!sectorIds.has(sector_id)) {
+      problems.add(
+        "empresas.json (setorId inexistente)",
+        `empresa ${cnpj} → setor ${sector_id}`,
+      );
     }
   }
-  for (const r of d.chain) {
-    if (!seenSectors.has(r.origin_sector_id)) {
-      problems.add("cadeia.json (setor inexistente)", `origemSetorId ${r.origin_sector_id}`);
+  for (const { origin_sector_id, destination_sector_id } of chain) {
+    if (!sectorIds.has(origin_sector_id)) {
+      problems.add(
+        "cadeia.json (setor inexistente)",
+        `origemSetorId ${origin_sector_id}`,
+      );
     }
-    if (!seenSectors.has(r.destination_sector_id)) {
-      problems.add("cadeia.json (setor inexistente)", `destinoSetorId ${r.destination_sector_id}`);
+    if (!sectorIds.has(destination_sector_id)) {
+      problems.add(
+        "cadeia.json (setor inexistente)",
+        `destinoSetorId ${destination_sector_id}`,
+      );
     }
   }
 
-  // Operações: empresa existe, setor existe, e uf/setorId repetidos coincidem com os da empresa.
-  d.trade.forEach((t, index) => {
-    const company = companyByCnpj.get(t.cnpj);
+  for (const [index, { cnpj, state, sector_id }] of trade.entries()) {
+    const company = companyByCnpj.get(cnpj);
     if (!company) {
-      problems.add("comercio_exterior.json (CNPJ inexistente em empresas.json)", `registro ${index}: ${t.cnpj}`);
-      return;
+      problems.add(
+        "comercio_exterior.json (CNPJ inexistente em empresas.json)",
+        `registro ${index}: ${cnpj}`,
+      );
+      continue;
     }
-    if (!seenSectors.has(t.sector_id)) {
-      problems.add("comercio_exterior.json (setorId inexistente)", `registro ${index}: ${t.sector_id}`);
+    if (!sectorIds.has(sector_id)) {
+      problems.add(
+        "comercio_exterior.json (setorId inexistente)",
+        `registro ${index}: ${sector_id}`,
+      );
     }
-    if (company.state !== t.state) {
+    if (company.state !== state) {
       problems.add(
         "comercio_exterior.json (uf diverge da empresa)",
-        `registro ${index}: operação ${t.state}, empresa ${company.state} (${t.cnpj})`,
+        `registro ${index}: operação ${state}, empresa ${company.state} (${cnpj})`,
       );
     }
-    if (company.sector_id !== t.sector_id) {
+    if (company.sector_id !== sector_id) {
       problems.add(
         "comercio_exterior.json (setorId diverge da empresa)",
-        `registro ${index}: operação ${t.sector_id}, empresa ${company.sector_id} (${t.cnpj})`,
+        `registro ${index}: operação ${sector_id}, empresa ${company.sector_id} (${cnpj})`,
       );
     }
-  });
+  }
+}
+
+async function readDataset(): Promise<Dataset> {
+  const problems = new Problems();
+  const dataset: Dataset = {
+    sectors: await readAndValidate(FILES.sectors.file, sectorSchema, problems),
+    companies: await readAndValidate(
+      FILES.companies.file,
+      companySchema,
+      problems,
+    ),
+    trade: await readAndValidate(FILES.trade.file, tradeSchema, problems),
+    chain: await readAndValidate(FILES.chain.file, chainSchema, problems),
+  };
+
+  // A validação de referências depende de todos os registros terem formato válido.
+  if (problems.isEmpty) checkIntegrity(dataset, problems);
+  if (!problems.isEmpty) {
+    throw new UserError(
+      `Os dados têm problemas. Nada foi gravado no banco.\n${problems.format()}`,
+    );
+  }
+
+  return dataset;
 }
 
 /** Informativo (RFC 0003/0004): a chave candidata de foreign_trade é única nos dados? */
 function reportCandidateKey(trade: Trade[]): void {
   const seen = new Set<string>();
   let duplicates = 0;
-  for (const t of trade) {
-    const key = [t.year, t.month, t.cnpj, t.partner_country, t.flow].join("|");
+  for (const { year, month, cnpj, partner_country, flow } of trade) {
+    const key = [year, month, cnpj, partner_country, flow].join("|");
     if (seen.has(key)) duplicates += 1;
     seen.add(key);
   }
-  console.log(
-    duplicates === 0
-      ? "[seed] chave candidata (ano, mês, CNPJ, país, fluxo) é única nos dados: uma restrição UNIQUE seria possível (RFC 0003)."
-      : `[seed] aviso: ${duplicates} operação(ões) repetem a chave candidata (ano, mês, CNPJ, país, fluxo); ` +
-          "UNIQUE nessa chave não seria possível (RFC 0003). A carga não é afetada.",
+  if (duplicates > 0) {
+    console.warn(
+      `[seed] Aviso: ${duplicates} ${duplicates === 1 ? "operação repetida" : "operações repetidas"} ` +
+        "por ano, mês, CNPJ, país e fluxo. A carga continua.",
+    );
+  }
+}
+
+async function syncReferenceData(
+  client: Client,
+  { sectors, companies, chain }: Dataset,
+): Promise<void> {
+  const sectorIds = sectors.map(({ id }) => id);
+  const companyCnpjs = companies.map(({ cnpj }) => cnpj);
+  const chainOrigins = chain.map(({ origin_sector_id }) => origin_sector_id);
+  const chainDestinations = chain.map(
+    ({ destination_sector_id }) => destination_sector_id,
   );
-}
-
-// ---------------------------------------------------------------------------
-// 3. Escrita no banco
-// ---------------------------------------------------------------------------
-const num = (v: number): string => String(v); // numéricos vão como texto e são convertidos no banco
-
-function* batches<T>(items: T[], size: number): Generator<T[]> {
-  for (let i = 0; i < items.length; i += size) yield items.slice(i, i + size);
-}
-
-async function writeAll(client: Client, d: Dataset): Promise<void> {
-  await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_SEED]);
-
-  // Libera as FKs: foreign_trade é recarregada por inteiro no final.
-  await client.query("TRUNCATE foreign_trade RESTART IDENTITY");
 
   await client.query(
     `INSERT INTO sectors (id, name, group_name)
@@ -218,7 +254,11 @@ async function writeAll(client: Client, d: Dataset): Promise<void> {
      ON CONFLICT (id) DO UPDATE
        SET name = EXCLUDED.name, group_name = EXCLUDED.group_name
        WHERE (sectors.name, sectors.group_name) IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.group_name)`,
-    [d.sectors.map((s) => s.id), d.sectors.map((s) => s.name), d.sectors.map((s) => s.group_name)],
+    [
+      sectorIds,
+      sectors.map(({ name }) => name),
+      sectors.map(({ group_name }) => group_name),
+    ],
   );
 
   await client.query(
@@ -230,27 +270,28 @@ async function writeAll(client: Client, d: Dataset): Promise<void> {
        WHERE (companies.legal_name, companies.state, companies.sector_id, companies.size)
              IS DISTINCT FROM (EXCLUDED.legal_name, EXCLUDED.state, EXCLUDED.sector_id, EXCLUDED.size)`,
     [
-      d.companies.map((c) => c.cnpj),
-      d.companies.map((c) => c.legal_name),
-      d.companies.map((c) => c.state),
-      d.companies.map((c) => c.sector_id),
-      d.companies.map((c) => c.size),
+      companyCnpjs,
+      companies.map(({ legal_name }) => legal_name),
+      companies.map(({ state }) => state),
+      companies.map(({ sector_id }) => sector_id),
+      companies.map(({ size }) => size),
     ],
   );
 
-  const chainOrigins = d.chain.map((r) => r.origin_sector_id);
-  const chainDestinations = d.chain.map((r) => r.destination_sector_id);
   await client.query(
     `INSERT INTO supply_chain (origin_sector_id, destination_sector_id, intensity)
      SELECT * FROM unnest($1::text[], $2::text[], $3::numeric[])
      ON CONFLICT (origin_sector_id, destination_sector_id) DO UPDATE
        SET intensity = EXCLUDED.intensity
        WHERE supply_chain.intensity IS DISTINCT FROM EXCLUDED.intensity`,
-    [chainOrigins, chainDestinations, d.chain.map((r) => num(r.intensity))],
+    [
+      chainOrigins,
+      chainDestinations,
+      chain.map(({ intensity }) => String(intensity)),
+    ],
   );
 
-  // Remove o que saiu dos arquivos, para o banco refletir exatamente os JSONs.
-  // Ordem respeita as FKs: cadeia → empresas → setores (foreign_trade já está vazia).
+  // Remove os registros ausentes nos JSONs na ordem exigida pelas FKs.
   await client.query(
     `DELETE FROM supply_chain sc
      WHERE NOT EXISTS (
@@ -259,11 +300,17 @@ async function writeAll(client: Client, d: Dataset): Promise<void> {
      )`,
     [chainOrigins, chainDestinations],
   );
-  await client.query("DELETE FROM companies WHERE cnpj <> ALL($1::text[])", [d.companies.map((c) => c.cnpj)]);
-  await client.query("DELETE FROM sectors WHERE id <> ALL($1::text[])", [d.sectors.map((s) => s.id)]);
+  await client.query("DELETE FROM companies WHERE cnpj <> ALL($1::text[])", [
+    companyCnpjs,
+  ]);
+  await client.query("DELETE FROM sectors WHERE id <> ALL($1::text[])", [
+    sectorIds,
+  ]);
+}
 
-  // foreign_trade: inserção em lotes. Um array por coluna; 9 parâmetros por instrução.
-  for (const batch of batches(d.trade, BATCH_SIZE)) {
+async function insertTrade(client: Client, trade: Trade[]): Promise<void> {
+  for (let offset = 0; offset < trade.length; offset += BATCH_SIZE) {
+    const batch = trade.slice(offset, offset + BATCH_SIZE);
     await client.query(
       `INSERT INTO foreign_trade
          (year, month, cnpj, state, sector_id, partner_country, flow, fob_value_usd, weight_kg)
@@ -272,24 +319,50 @@ async function writeAll(client: Client, d: Dataset): Promise<void> {
          $6::text[], $7::text[], $8::numeric[], $9::numeric[]
        )`,
       [
-        batch.map((t) => t.year),
-        batch.map((t) => t.month),
-        batch.map((t) => t.cnpj),
-        batch.map((t) => t.state),
-        batch.map((t) => t.sector_id),
-        batch.map((t) => t.partner_country),
-        batch.map((t) => t.flow),
-        batch.map((t) => num(t.fob_value_usd)),
-        batch.map((t) => num(t.weight_kg)),
+        batch.map(({ year }) => year),
+        batch.map(({ month }) => month),
+        batch.map(({ cnpj }) => cnpj),
+        batch.map(({ state }) => state),
+        batch.map(({ sector_id }) => sector_id),
+        batch.map(({ partner_country }) => partner_country),
+        batch.map(({ flow }) => flow),
+        batch.map(({ fob_value_usd }) => String(fob_value_usd)),
+        batch.map(({ weight_kg }) => String(weight_kg)),
       ],
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// 4. Resumo
-// ---------------------------------------------------------------------------
-async function summarize(client: Client): Promise<void> {
+async function writeDataset(client: Client, dataset: Dataset): Promise<void> {
+  const { rows } = await client.query<{ ready: boolean }>(
+    `SELECT (to_regclass('public.sectors') IS NOT NULL
+         AND to_regclass('public.companies') IS NOT NULL
+         AND to_regclass('public.foreign_trade') IS NOT NULL
+         AND to_regclass('public.supply_chain') IS NOT NULL) AS ready`,
+  );
+
+  if (!rows[0].ready) {
+    throw new UserError(
+      "As tabelas ainda não existem. Rode `npm run db:migrate",
+    );
+  }
+
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_SEED]);
+
+    await client.query("TRUNCATE foreign_trade RESTART IDENTITY");
+    await syncReferenceData(client, dataset);
+    await insertTrade(client, dataset.trade);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new UserError(`Falha ao gravar no banco: ${reason}`);
+  }
+}
+
+async function summarize(client: Client): Promise<string> {
   const { rows } = await client.query<{
     sectors: number;
     companies: number;
@@ -304,70 +377,39 @@ async function summarize(client: Client): Promise<void> {
        (SELECT count(*) FROM supply_chain)::int   AS chain,
        (SELECT COALESCE(SUM(fob_value_usd), 0) FROM foreign_trade)::text AS total_fob`,
   );
-  const r = rows[0];
+  const { sectors, companies, trade, chain, total_fob } = rows[0];
   const fmt = new Intl.NumberFormat("pt-BR");
-  const line = (label: string, actual: number, expected: number): string =>
-    `  ${label.padEnd(16)} ${fmt.format(actual).padStart(8)}${actual === expected ? "" : `   (aviso: o enunciado informa ${fmt.format(expected)})`}`;
-
-  console.log("[seed] contagens no banco:");
-  console.log(line("sectors", r.sectors, FILES.sectors.expected));
-  console.log(line("companies", r.companies, FILES.companies.expected));
-  console.log(line("foreign_trade", r.trade, FILES.trade.expected));
-  console.log(line("supply_chain", r.chain, FILES.chain.expected));
-  console.log(`  soma fob_value_usd = ${r.total_fob}`);
-}
-
-// ---------------------------------------------------------------------------
-async function main(): Promise<void> {
-  const started = Date.now();
-  const problems = new Problems();
-
-  console.log(`[seed] lendo arquivos de ${DATA_DIR}`);
-  const dataset: Dataset = {
-    sectors: await readAndValidate(FILES.sectors.file, sectorSchema, problems),
-    companies: await readAndValidate(FILES.companies.file, companySchema, problems),
-    trade: await readAndValidate(FILES.trade.file, tradeSchema, problems),
-    chain: await readAndValidate(FILES.chain.file, chainSchema, problems),
+  const count = (label: string, actual: number, expected: number): string => {
+    const warning = actual === expected ? "" : ` (esperado: ${fmt.format(expected)})`;
+    return `${label}=${fmt.format(actual)}${warning}`;
   };
 
-  // Só confere integridade se o formato estava correto (evita ruído em cascata).
-  if (problems.isEmpty) checkIntegrity(dataset, problems);
-  if (!problems.isEmpty) {
-    throw new UserError(`Os dados têm problemas. Nada foi gravado no banco.\n${problems.format()}`);
-  }
+  return [
+    count("sectors", sectors, FILES.sectors.expected),
+    count("companies", companies, FILES.companies.expected),
+    count("foreign_trade", trade, FILES.trade.expected),
+    count("supply_chain", chain, FILES.chain.expected),
+    `total FOB (USD)=${total_fob}`,
+  ].join(", ");
+}
+
+async function main(): Promise<void> {
+  const started = Date.now();
+
+  const dataset = await readDataset();
   reportCandidateKey(dataset.trade);
 
   const client = await connect();
+  let summary: string;
   try {
-    const { rows } = await client.query<{ ready: boolean }>(
-      `SELECT (to_regclass('public.sectors') IS NOT NULL
-           AND to_regclass('public.companies') IS NOT NULL
-           AND to_regclass('public.foreign_trade') IS NOT NULL
-           AND to_regclass('public.supply_chain') IS NOT NULL) AS ready`,
-    );
-
-    if (!rows[0].ready) {
-      throw new UserError("As tabelas ainda não existem. Rode `npm run db:migrate` antes da carga (ou `npm run db:setup`).");
-    }
-
-    try {
-      await client.query("BEGIN");
-      await writeAll(client, dataset);
-      await client.query("COMMIT");
-    } catch (err) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      const reason = err instanceof Error ? err.message : String(err);
-      throw new UserError(
-        `Falha ao gravar no banco: ${reason}. A transação foi revertida e o banco permanece como estava.`,
-      );
-    }
-
-    await summarize(client);
+    await writeDataset(client, dataset);
+    summary = await summarize(client);
   } finally {
     await client.end();
   }
 
-  console.log(`[seed] concluído em ${((Date.now() - started) / 1000).toFixed(1)}s.`);
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(`[seed] Carga concluída em ${seconds}s. ${summary}`);
 }
 
 void runScript("seed", main);
