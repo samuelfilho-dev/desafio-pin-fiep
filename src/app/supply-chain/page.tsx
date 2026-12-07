@@ -1,15 +1,30 @@
 "use client";
 
-import Link from "next/link";
-import { Network } from "lucide-react";
-import { useState } from "react";
-import { useCallback } from "react";
-import { CompanySelect } from "@/components/supply-chain/CompanySelect";
-import { SectorPanel } from "@/components/supply-chain/SectorPanel";
-import { SupplyChainGraph } from "@/components/supply-chain/SupplyChainGraph";
+import { useCallback, useState } from "react";
+import { AppHeader } from "@/components/shared/AppHeader";
+import { Card } from "@/components/shared/Card";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { CompanySelect } from "@/components/supply-chain/CompanySelect";
+import { CompanySummary } from "@/components/supply-chain/CompanySummary";
+import { SectorPanel } from "@/components/supply-chain/SectorPanel";
+import { SupplyChainGraph } from "@/components/supply-chain/SupplyChainGraph";
 import { useSupplyChain } from "@/hooks/useSupplyChain";
+import type { SupplyChainResponse } from "@/types/api";
+
+function findEdgeForNode(
+  edges: SupplyChainResponse["edges"],
+  node: SupplyChainResponse["nodes"][number],
+) {
+  switch (node.level) {
+    case -1:
+      return edges.find((edge) => edge.source === node.sectorId);
+    case 1:
+      return edges.find((edge) => edge.target === node.sectorId);
+    default:
+      return undefined;
+  }
+}
 
 export default function SupplyChainPage() {
   const {
@@ -24,145 +39,97 @@ export default function SupplyChainPage() {
   } = useSupplyChain();
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const loading = loadingCompanies || loadingChain;
+
   const selectedNode = data?.nodes.find(
     (node) => `${node.level}:${node.sectorId}` === selectedNodeId,
   );
+  const selectedEdge =
+    selectedNode && data
+      ? findEdgeForNode(data.edges, selectedNode)
+      : undefined;
 
-  const selectedEdge = selectedNode
-    ? data?.edges.find((edge) =>
-        selectedNode.level === -1
-          ? edge.source === selectedNode.sectorId
-          : selectedNode.level === 1
-            ? edge.target === selectedNode.sectorId
-            : false,
-      )
-    : undefined;
-
+  const selectCompany = (cnpj: string) => {
+    setSelectedNodeId(null);
+    setSelectedCnpj(cnpj);
+  };
   const closePanel = useCallback(() => setSelectedNodeId(null), []);
 
+  const renderContent = () => {
+    if (error) {
+      return (
+        <ErrorState
+          error={error}
+          onRetry={reload}
+          title="Não foi possível carregar a cadeia produtiva"
+        />
+      );
+    }
+    if (loading && !data) {
+      return (
+        <Card
+          className="h-140 animate-pulse border-border bg-card"
+          role="status"
+          aria-label="Carregando cadeia produtiva"
+        />
+      );
+    }
+    if (companies.length === 0) {
+      return <EmptyState message="Nenhuma empresa está cadastrada na base." />;
+    }
+
+    if (!selectedCnpj) {
+      return <EmptyState message="Selecione uma empresa para visualizar a cadeia produtiva." />;
+    }
+    
+    if (!data) return null;
+
+    return (
+      <div className="grid gap-4" aria-busy={loading}>
+        <CompanySummary company={data.company} nodes={data.nodes} />
+        <Card className="sm:p-6">
+          <SupplyChainGraph
+            data={data}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={setSelectedNodeId}
+          />
+        </Card>
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#f1f5f2] text-foreground">
-      <header className="border-b border-[#31554b] bg-[#173d34] text-white">
-        <div className="mx-auto flex min-h-20 max-w-[1360px] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <Link
-            href="/overview"
-            className="flex min-h-11 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-          >
-            <span className="grid size-10 place-items-center rounded-md bg-[#d7e9dd] text-sm font-extrabold tracking-tight text-[#173d34]">
-              PIN
-            </span>
-            <span>
-              <span className="block text-sm font-semibold leading-tight">
-                Plataforma de Inteligência
-              </span>
-              <span className="mt-1 block text-xs text-[#c2d5cb]">
-                Sistema Fiep
-              </span>
-            </span>
-          </Link>
-          <nav
-            aria-label="Navegação principal"
-            className="flex items-center gap-1"
-          >
-            <Link
-              href="/overview"
-              className="flex min-h-11 items-center rounded-md px-4 text-sm font-medium text-[#d3e1da] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              Visão geral
-            </Link>
-            <Link
-              href="/supply-chain"
-              aria-current="page"
-              className="flex min-h-11 items-center gap-2 rounded-md border border-white/20 bg-white/10 px-4 text-sm font-medium text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <Network className="size-4" aria-hidden="true" />
-              Cadeia produtiva
-            </Link>
-          </nav>
-        </div>
-      </header>
+    <div className="min-h-screen bg-surface text-foreground">
+      <AppHeader />
 
       <main className="mx-auto max-w-340 px-5 py-8 sm:px-8 sm:py-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-5">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[#173d34] sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-brand sm:text-4xl">
               Cadeia produtiva
             </h1>
-            <p className="mt-2 text-sm leading-6 text-[#52655e] sm:text-base">
+            <p className="mt-2 text-sm leading-6 text-ink-subtle sm:text-base">
               Explore os setores fornecedores e compradores de cada empresa.
             </p>
           </div>
           <CompanySelect
             companies={companies}
             selectedCnpj={selectedCnpj}
-            onChange={(cnpj) => {
-              setSelectedNodeId(null);
-              setSelectedCnpj(cnpj);
-            }}
+            onChange={selectCompany}
             loading={loadingCompanies}
           />
         </div>
 
-        {(loadingCompanies || loadingChain) && data && (
+        {loading && data && (
           <p
             role="status"
-            className="mb-3 text-right text-xs font-medium text-[#52655e]"
+            className="mb-3 text-right text-xs font-medium text-ink-subtle"
           >
             Atualizando a cadeia produtiva…
           </p>
         )}
 
-        {error ? (
-          <ErrorState
-            error={error}
-            onRetry={reload}
-            title="Não foi possível carregar a cadeia produtiva"
-          />
-        ) : (loadingCompanies || loadingChain) && !data ? (
-          <div
-            className="h-[560px] animate-pulse rounded-xl border border-border bg-card"
-            role="status"
-            aria-label="Carregando cadeia produtiva"
-          />
-        ) : companies.length === 0 ? (
-          <EmptyState message="Nenhuma empresa está cadastrada na base." />
-        ) : !selectedCnpj ? (
-          <EmptyState message="Selecione uma empresa para visualizar a cadeia produtiva." />
-        ) : data ? (
-          <div
-            className="grid gap-4"
-            aria-busy={loadingCompanies || loadingChain}
-          >
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#d8e2dc] bg-white px-5 py-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e7f1e9] text-[#276244]">
-                  <Network className="size-5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="truncate font-semibold">
-                    {data.company.legalName}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {data.company.cnpj} · Setor {data.company.sectorId}
-                  </p>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {data.nodes.filter((node) => node.level === -1).length}{" "}
-                fornecedores ·{" "}
-                {data.nodes.filter((node) => node.level === 1).length}{" "}
-                compradores
-              </p>
-            </section>
-            <section className="rounded-xl border border-[#d8e2dc] bg-white p-4 sm:p-6">
-              <SupplyChainGraph
-                data={data}
-                selectedNodeId={selectedNodeId}
-                onSelectNode={setSelectedNodeId}
-              />
-            </section>
-          </div>
-        ) : null}
+        {renderContent()}
       </main>
 
       {selectedNode && data && (

@@ -1,25 +1,18 @@
 "use client";
 
-import {
-  sankey,
-  sankeyLinkHorizontal,
-  type SankeyLink,
-  type SankeyNode,
-} from "d3-sankey";
+import { sankeyLinkHorizontal } from "d3-sankey";
 import { useMemo, useState } from "react";
 import { useId } from "react";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import {
   createSupplyChainGraph,
+  layoutSupplyChainGraph,
   type SupplyChainGraphLink,
   type SupplyChainGraphNode,
 } from "@/lib/supply-chain-graph";
 import { formatPercent } from "@/lib/format";
 import type { SupplyChainResponse } from "@/types/api";
 import { ChartFigure } from "@/components/charts/ChartFigure";
-
-type LayoutNode = SupplyChainGraphNode & SankeyNode<SupplyChainGraphNode, SupplyChainGraphLink>;
-type LayoutLink = SupplyChainGraphLink & SankeyLink<SupplyChainGraphNode, SupplyChainGraphLink>;
 
 const roleLabel = {
   "-1": "Fornecedor · fornece",
@@ -31,8 +24,8 @@ function nodeId(node: SupplyChainGraphNode): string {
   return `${node.level}:${node.sectorId}`;
 }
 
-function endpointId(endpoint: string | SupplyChainGraphNode): string {
-  return typeof endpoint === "string" ? endpoint : endpoint.id;
+function endpointId(endpoint: number | string | SupplyChainGraphNode): string {
+  return typeof endpoint === "object" ? endpoint.id : String(endpoint);
 }
 
 export function SupplyChainGraph({
@@ -53,41 +46,16 @@ export function SupplyChainGraph({
     (level) => graph.nodes.filter((node) => node.level === level).length,
   );
   const height = Math.max(460, Math.max(...visibleColumnCounts) * 62 + 150);
-  const layout = useMemo(() => {
-    if (graph.links.length === 0) return null;
-
-    const nodes: SupplyChainGraphNode[] = graph.nodes.map((node) => ({ ...node }));
-    for (const level of [-1, 0, 1] as const) {
-      if (!nodes.some((node) => node.level === level)) {
-        nodes.push({
-          id: `placeholder:${level}`,
-          sectorId: "",
-          name: "",
-          level,
-          companyCount: 0,
-          hidden: true,
-        });
-      }
-    }
-    const links = graph.links.map((link) => ({ ...link }));
-    const sankeyLayout = sankey<SupplyChainGraphNode, SupplyChainGraphLink>()
-      .nodeId((node) => node.id)
-      .nodeAlign((node) => node.level + 1)
-      .nodeWidth(18)
-      .nodePadding(22)
-      .nodeSort(null)
-      .extent([
+  const layout = useMemo(
+    () =>
+      layoutSupplyChainGraph(graph, [
         [205, 78],
         [graphWidth - 205, height - 46],
-      ]);
+      ]),
+    [graph, graphWidth, height],
+  );
 
-    return sankeyLayout({ nodes, links }) as {
-      nodes: LayoutNode[];
-      links: LayoutLink[];
-    };
-  }, [graph, graphWidth, height]);
-
-  const linkPath = sankeyLinkHorizontal<SupplyChainGraphNode, SupplyChainGraphLink>();
+  const linkPath = sankeyLinkHorizontal<SupplyChainGraphNode, Pick<SupplyChainGraphLink, "intensity">>();
   const focusedId = hoveredId ?? selectedNodeId;
   const activeConnected = useMemo(() => {
     if (!focusedId || !layout) return new Set<string>();
@@ -176,7 +144,7 @@ export function SupplyChainGraph({
                       />
                     );
                   })}
-                  {layout.nodes.filter((node) => !node.hidden).map((node) => {
+                  {layout.nodes.map((node) => {
                     const sectorNode = graph.nodes.find((item) => item.id === node.id);
                     if (!sectorNode) return null;
                     const sectorId = nodeId(sectorNode);

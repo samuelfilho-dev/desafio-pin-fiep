@@ -1,3 +1,4 @@
+import { sankey, sankeyLeft } from "d3-sankey";
 import type { SupplyChainResponse } from "@/types/api";
 
 export interface SupplyChainGraphNode {
@@ -6,7 +7,6 @@ export interface SupplyChainGraphNode {
   name: string;
   level: -1 | 0 | 1;
   companyCount: number;
-  hidden?: boolean;
 }
 
 export interface SupplyChainGraphLink {
@@ -70,4 +70,34 @@ export function createSupplyChainGraph(
   });
 
   return { nodes, links };
+}
+
+export function layoutSupplyChainGraph(
+  graph: SupplyChainGraphData,
+  extent: [[number, number], [number, number]],
+) {
+  if (graph.links.length === 0) return null;
+
+  const nodeWidth = 18;
+  const layout = sankey<SupplyChainGraphNode, Pick<SupplyChainGraphLink, "intensity">>()
+    .nodeId((node) => node.id)
+    .nodeAlign(sankeyLeft)
+    .nodeWidth(nodeWidth)
+    .nodePadding(22)
+    .nodeSort(null)
+    .extent(extent)({
+      nodes: graph.nodes.map((node) => ({ ...node })),
+      links: graph.links.map((link) => ({ ...link })),
+    });
+
+  // D3 uses the connected layers for vertical spacing. Keep the three role
+  // columns fixed on screen even when the graph only has two layers.
+  const [[left], [right]] = extent;
+  const columnSpacing = (right - left - nodeWidth) / 2;
+  for (const node of layout.nodes) {
+    node.x0 = left + (node.level + 1) * columnSpacing;
+    node.x1 = node.x0 + nodeWidth;
+  }
+
+  return layout;
 }
