@@ -7,7 +7,7 @@ Esta pasta reúne as decisões técnicas do projeto em RFCs (*Request for Commen
 | RFC | Título | Status | Resumo |
 |---|---|---|---|
 | [0001](rfc/0001-layered-architecture.md) | Arquitetura em camadas | Rascunho | Rota → service → repository, com dependência em um só sentido e SQL isolado nos repositories |
-| [0002](rfc/0002-database-choice-postgresql.md) | Escolha do banco (PostgreSQL) | Rascunho | PostgreSQL 17 por Docker Compose, em vez de SQL Server; trade-offs de portabilidade |
+| [0002](rfc/0002-database-choice.md) | Escolha do banco (PostgreSQL) | Rascunho | PostgreSQL 17 por Docker Compose, em vez de SQL Server; trade-offs de portabilidade |
 | [0003](rfc/0003-data-model-and-indexes.md) | Modelo de dados e índices | Rascunho | Tabelas, tipos, chaves, colunas denormalizadas e índices por filtro |
 | [0004](rfc/0004-idempotent-seed.md) | Carga idempotente | Rascunho | Migrations com checksum, carga em transação única, `unnest` em lotes |
 | [0005](rfc/0005-api-contract.md) | Contrato da API | Rascunho | Contrato inteiro em inglês (rotas, parâmetros, chaves JSON, valores e códigos de erro), com dicionário de tradução; lacunas resolvidas; erros 400 e 404; Postman |
